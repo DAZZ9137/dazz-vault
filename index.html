@@ -93,6 +93,14 @@ h2{font-size:17px;margin:0 0 12px}
 .cardhero .gi{position:absolute;left:18px;top:14px;color:#fff;font-weight:700;font-size:16px}
 .cardhero .gc{position:absolute;left:18px;top:40%;width:38px;height:28px;border-radius:5px;background:linear-gradient(135deg,#e9d8a6,#b89b5e)}
 .cardhero .gn{position:absolute;left:18px;bottom:16px;color:#fff;font-size:15px;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+/* 넓은 화면(폴드 펼침·태블릿·PC): 목록 2열 */
+@media(min-width:760px){
+  #vMain main.wrap,#vMain .top .wrap{max-width:1000px}
+  #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;align-items:stretch}
+  #list>.grp{align-self:start}
+  #list>.empty,#list>div[style]{grid-column:1/-1}
+  .fab{right:max(18px,calc(50% - 482px))}
+}
 .empty{text-align:center;color:var(--muted);padding:40px 10px}
 .fab{position:fixed;right:max(18px,calc(50% - 342px));bottom:calc(22px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:18px;background:var(--accent);color:#fff;font-size:28px;box-shadow:0 8px 24px rgba(47,107,255,.35);z-index:20}
 .kv{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -633,7 +641,8 @@ function renderList(){
     root.innerHTML = '<div style="height:4px"></div>' + names.flatMap(g => groups[g].sort((a,b) => (a.title||a.product||"").localeCompare(b.title||b.product||"", "ko"))).map(cardRow).join("");
     fillThumbs(root); return;
   }
-  root.innerHTML = names.map(g => `<div class="group-title">${esc(g)}</div>` + groups[g].sort((a,b) => (a.title||"").localeCompare(b.title||"", "ko")).map(accountRow).join("")).join("");
+  // 은행별 묶음을 한 덩어리로 두어 넓은 화면에서는 묶음 단위로 2열 배치
+  root.innerHTML = names.map(g => `<div class="grp"><div class="group-title">${esc(g)}</div>` + groups[g].sort((a,b) => (a.title||"").localeCompare(b.title||"", "ko")).map(accountRow).join("") + `</div>`).join("");
 }
 $("list").onclick = e => {
   const c = e.target.closest("[data-copy]"); if (c){ const it = items.find(x => x.id === c.dataset.copy); copy(copyLine(it), it.type === "account" ? "은행명과 계좌번호를 복사했습니다" : "카드번호를 복사했습니다"); return; }

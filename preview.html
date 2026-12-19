@@ -88,6 +88,14 @@ h2{font-size:17px;margin:0 0 12px}
 .cardhero .gi{position:absolute;left:18px;top:14px;color:#fff;font-weight:700;font-size:16px}
 .cardhero .gc{position:absolute;left:18px;top:40%;width:38px;height:28px;border-radius:5px;background:linear-gradient(135deg,#e9d8a6,#b89b5e)}
 .cardhero .gn{position:absolute;left:18px;bottom:16px;color:#fff;font-size:15px;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+/* 넓은 화면(폴드 펼침·태블릿·PC): 목록 2열 */
+@media(min-width:760px){
+  #vMain main.wrap,#vMain .top .wrap{max-width:1000px}
+  #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;align-items:stretch}
+  #list>.grp{align-self:start}
+  #list>.empty,#list>div[style]{grid-column:1/-1}
+  .fab{right:max(18px,calc(50% - 482px))}
+}
 .empty{text-align:center;color:var(--muted);padding:40px 10px}
 .fab{position:fixed;right:max(18px,calc(50% - 342px));bottom:calc(22px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:18px;background:var(--accent);color:#fff;font-size:28px;box-shadow:0 8px 24px rgba(47,107,255,.35);z-index:20}
 .kv{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -128,9 +136,6 @@ input.hit,textarea.hit{border-color:var(--warn);box-shadow:0 0 0 2px rgba(247,14
 details.raw{margin-top:6px;font-size:12px;color:var(--muted)} details.raw pre{white-space:pre-wrap;word-break:break-all;margin:6px 0 0;max-height:160px;overflow:auto}
 
 .demo-banner{background:var(--warn);color:#1a1300;font-size:12.5px;font-weight:600;text-align:center;padding:6px 10px}
-body.grid main.wrap{max-width:1100px}
-body.grid #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:0 10px;align-items:start}
-body.grid #list .group-title,body.grid #list>div[style]{grid-column:1/-1}
 /* 기기별 비교 화면 */
 .cmp{display:none;background:#e9ecf1;min-height:100vh;padding:18px 20px 40px;font-family:inherit;color:#15181d}
 .cmp.on{display:block}
@@ -147,7 +152,7 @@ body.grid #list .group-title,body.grid #list>div[style]{grid-column:1/-1}
 </style>
 </head>
 <body>
-<div id="app">
+<div id="app"><section id="vMain">
   <div class="demo-banner">미리보기 · 모든 번호는 예시이며 실제 금고와 연결되지 않습니다</div>
   <header class="top"><div class="wrap">
     <div class="brand"><img src="icon-192.png" alt="" style="width:26px;height:26px;border-radius:7px"> 금융정보금고</div>
@@ -155,13 +160,13 @@ body.grid #list .group-title,body.grid #list>div[style]{grid-column:1/-1}
     <button class="icon-btn" title="설정">⚙️</button>
     <button class="icon-btn" title="잠그기">🔒</button>
   </div></header>
-  <main class="wrap">
+  <main class="wrap" id="vMainWrap">
     <div class="tabs" id="tabs"><button data-t="account">계좌</button><button data-t="card" class="on">카드</button></div>
     <input class="search" id="q" placeholder="검색 (이름, 은행·카드사, 메모)">
     <div id="list"></div>
   </main>
   <button class="fab">＋</button>
-</div>
+</section></div>
 <div id="sheetRoot"></div><div id="toastRoot"></div>
 
 <div class="cmp" id="cmp">
@@ -169,8 +174,6 @@ body.grid #list .group-title,body.grid #list>div[style]{grid-column:1/-1}
   <div style="font-size:13px;color:#667085">모든 번호는 예시입니다. 각 화면 안에서 탭 전환, 항목 눌러 상세 보기, 화면 모드 전환이 됩니다. 기기 화면 폭은 대략값입니다.</div>
   <div class="bar">
     <button data-m="light" class="on">밝게</button><button data-m="dark">다크</button>
-    <span style="width:12px"></span>
-    <button data-g="0" class="on">넓은 화면: 지금처럼 1열</button><button data-g="1">넓은 화면: 2열 배치 (제안)</button>
   </div>
   <div class="devs" id="devs"></div>
 </div>
@@ -259,7 +262,7 @@ function renderList(){
   const names = Object.keys(groups).sort((a, b) => a.localeCompare(b, "ko"));
   const root = $("list");
   if (tab === "card"){ root.innerHTML = '<div style="height:4px"></div>' + names.flatMap(g => groups[g]).map(cardRow).join(""); fillThumbs(root); }
-  else root.innerHTML = names.map(g => `<div class="group-title">${esc(g)}</div>` + groups[g].map(accountRow).join("")).join("");
+  else root.innerHTML = names.map(g => `<div class="grp"><div class="group-title">${esc(g)}</div>` + groups[g].map(accountRow).join("") + `</div>`).join("");
 }
 function closeSheet(){ $("sheetRoot").replaceChildren(); }
 function openDetail(it){
