@@ -112,7 +112,7 @@ h2{font-size:17px;margin:0 0 12px}
     <div class="lockicon">🛡️</div>
     <h1>금고 만들기</h1>
     <p class="muted">비밀번호 2개를 정합니다. 잊어버리면 누구도 데이터를 복구할 수 없으니 종이에 따로 적어 두세요.</p>
-    <div class="field" style="margin-top:14px"><label>마스터 비밀번호 (금고 열기, 12자 이상)</label>
+    <div class="field" style="margin-top:14px"><label>마스터 비밀번호 (금고 열기, 10자 이상)</label>
       <input type="password" id="sp1" autocomplete="new-password"><div class="pw-strength"><i id="sp1bar"></i></div></div>
     <div class="field"><label>마스터 비밀번호 확인</label><input type="password" id="sp1c" autocomplete="new-password"></div>
     <div class="field"><label>2차 비밀번호 (CVC·카드 뒷면 열기, 마스터와 다르게)</label>
@@ -325,13 +325,13 @@ $("btnGoogle").onclick = async () => {
 $("btnLogout").onclick = () => signOut(auth);
 
 /* ============================ 최초 설정 ============================ */
-function strength(pw){ let s = 0; if (pw.length >= 12) s++; if (pw.length >= 16) s++; if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++; if (/\d/.test(pw)) s++; if (/[^A-Za-z0-9]/.test(pw)) s++; return s; }
+function strength(pw){ let s = 0; if (pw.length >= 10) s++; if (pw.length >= 14) s++; if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++; if (/\d/.test(pw)) s++; if (/[^A-Za-z0-9]/.test(pw)) s++; return s; }
 for (const [i, b] of [["sp1","sp1bar"],["sp2","sp2bar"]]) $(i).oninput = () => { const s = strength($(i).value); const el = $(b);
   el.style.width = (s * 20) + "%"; el.style.background = s >= 4 ? "var(--ok)" : s >= 3 ? "var(--warn)" : "var(--danger)"; };
 
 $("btnSetup").onclick = async () => {
   const p1 = $("sp1").value, p1c = $("sp1c").value, p2 = $("sp2").value, p2c = $("sp2c").value, err = $("setupErr");
-  if (p1.length < 12 || p2.length < 12) return err.textContent = "두 비밀번호 모두 12자 이상이어야 합니다.";
+  if (p1.length < 10 || p2.length < 10) return err.textContent = "두 비밀번호 모두 10자 이상이어야 합니다.";
   if (p1 !== p1c) return err.textContent = "마스터 비밀번호 확인이 일치하지 않습니다.";
   if (p2 !== p2c) return err.textContent = "2차 비밀번호 확인이 일치하지 않습니다.";
   if (p1 === p2) return err.textContent = "두 비밀번호는 서로 달라야 합니다.";
@@ -688,13 +688,13 @@ function changePw(which){
   const label = which === "m" ? "마스터" : "2차";
   const s = openSheet(`<div class="sheet-head"><h2>${label} 비밀번호 변경</h2><button class="icon-btn" data-x>✕</button></div>
     <div class="field"><label>현재 ${label} 비밀번호</label><input type="password" id="cOld" autocomplete="off"></div>
-    <div class="field"><label>새 비밀번호 (12자 이상)</label><input type="password" id="cNew" autocomplete="new-password"></div>
+    <div class="field"><label>새 비밀번호 (10자 이상)</label><input type="password" id="cNew" autocomplete="new-password"></div>
     <div class="field"><label>새 비밀번호 확인</label><input type="password" id="cNew2" autocomplete="new-password"></div>
     <div class="err" id="cErr"></div><button class="btn primary block" id="cGo">변경</button>`);
   s.querySelector("[data-x]").onclick = closeSheet;
   s.querySelector("#cGo").onclick = async () => {
     const o = $("cOld").value, n = $("cNew").value, n2 = $("cNew2").value, er = $("cErr"), btn = $("cGo");
-    if (n.length < 12) return er.textContent = "12자 이상이어야 합니다.";
+    if (n.length < 10) return er.textContent = "10자 이상이어야 합니다.";
     if (n !== n2) return er.textContent = "새 비밀번호 확인이 일치하지 않습니다.";
     btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> 변경 중';
     try {
