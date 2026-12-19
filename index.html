@@ -6,7 +6,12 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0f1115">
-<title>DAZZ 금고</title>
+<title>금융정보금고</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="금융정보금고">
+<meta name="application-name" content="금융정보금고">
 <style>
 :root{
   --bg:#f4f5f7;--panel:#ffffff;--panel2:#f0f2f5;--text:#15181d;--muted:#667085;--line:#e3e6ea;
@@ -99,7 +104,7 @@ h2{font-size:17px;margin:0 0 12px}
 <section id="vLogin" class="center hidden">
   <div class="card">
     <div class="lockicon">🔐</div>
-    <h1>DAZZ 금고</h1>
+    <h1>금융정보금고</h1>
     <p class="muted">허용된 구글 계정으로만 들어갈 수 있습니다.</p>
     <div class="err" id="loginErr"></div>
     <button class="btn primary block" id="btnGoogle">Google 계정으로 로그인</button>
@@ -121,6 +126,7 @@ h2{font-size:17px;margin:0 0 12px}
     <div class="err" id="setupErr"></div>
     <button class="btn primary block" id="btnSetup">금고 만들기</button>
     <p class="who" id="setupWho" style="margin-top:10px"></p>
+    <button class="btn block" id="btnSetupLogout" style="margin-top:4px">다른 계정으로 로그인</button>
   </div>
 </section>
 
@@ -143,7 +149,7 @@ h2{font-size:17px;margin:0 0 12px}
 <!-- 4. 메인 -->
 <section id="vMain" class="hidden">
   <header class="top"><div class="wrap">
-    <div class="brand">🔐 DAZZ 금고</div>
+    <div class="brand"><img src="icon-192.png" alt="" style="width:26px;height:26px;border-radius:7px"> 금융정보금고</div>
     <button class="icon-btn" id="btnTheme" title="화면 모드">🌙</button>
     <button class="icon-btn" id="btnSettings" title="설정">⚙️</button>
     <button class="icon-btn" id="btnLock" title="잠그기">🔒</button>
@@ -323,6 +329,7 @@ $("btnGoogle").onclick = async () => {
   catch (e){ if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") $("loginErr").textContent = "로그인 실패: " + (e.code || e.message); }
 };
 $("btnLogout").onclick = () => signOut(auth);
+$("btnSetupLogout").onclick = () => { ["sp1","sp1c","sp2","sp2c"].forEach(i => $(i).value = ""); signOut(auth); };
 
 /* ============================ 최초 설정 ============================ */
 function strength(pw){ let s = 0; if (pw.length >= 10) s++; if (pw.length >= 14) s++; if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++; if (/\d/.test(pw)) s++; if (/[^A-Za-z0-9]/.test(pw)) s++; return s; }
