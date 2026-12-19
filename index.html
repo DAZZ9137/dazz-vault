@@ -66,6 +66,26 @@ h2{font-size:17px;margin:0 0 12px}
 .item .s{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .copy-chip{padding:8px 12px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:13px;white-space:nowrap}
 .badge{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--panel2);color:var(--muted);margin-left:6px;font-weight:600}
+.citem{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
+.citem .copy-chip{padding:8px 10px}
+.citem .main{flex:1;min-width:0;cursor:pointer;display:flex;gap:12px;align-items:center}
+.cthumb{width:84px;aspect-ratio:1.586/1;border-radius:8px;overflow:hidden;flex:none;position:relative;box-shadow:0 2px 6px rgba(0,0,0,.25),0 0 0 1px rgba(127,127,127,.22);background:linear-gradient(135deg,#3a4457,#151a24)}
+.cthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cthumb .gi{position:absolute;left:7px;top:6px;color:#fff;font-size:9.5px;font-weight:700;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.cthumb .gl{position:absolute;right:7px;bottom:5px;color:rgba(255,255,255,.85);font-size:9px;font-variant-numeric:tabular-nums}
+.cthumb .gc{position:absolute;left:7px;top:42%;width:14px;height:10px;border-radius:2px;background:linear-gradient(135deg,#e9d8a6,#b89b5e)}
+.ctext{flex:1;min-width:0}
+.ctext .nick{font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctext .prod{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.ctext .cnum{font-variant-numeric:tabular-nums;letter-spacing:.04em;font-size:13.5px;margin-top:3px;white-space:nowrap}
+.ctext .cnum .exp{color:var(--muted);font-size:11.5px;letter-spacing:0;margin-left:8px}
+.ctext .cmeta{font-size:11px;color:var(--muted);opacity:.75;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brandpill{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.04em;padding:1px 5px;border-radius:4px;border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:1px}
+.cardhero{width:100%;max-width:340px;aspect-ratio:1.586/1;border-radius:14px;overflow:hidden;position:relative;margin:2px auto 12px;box-shadow:0 6px 20px rgba(0,0,0,.25);background:linear-gradient(135deg,#3a4457,#151a24)}
+.cardhero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cardhero .gi{position:absolute;left:18px;top:14px;color:#fff;font-weight:700;font-size:16px}
+.cardhero .gc{position:absolute;left:18px;top:40%;width:38px;height:28px;border-radius:5px;background:linear-gradient(135deg,#e9d8a6,#b89b5e)}
+.cardhero .gn{position:absolute;left:18px;bottom:16px;color:#fff;font-size:15px;letter-spacing:.08em;font-variant-numeric:tabular-nums}
 .empty{text-align:center;color:var(--muted);padding:40px 10px}
 .fab{position:fixed;right:max(18px,calc(50% - 342px));bottom:calc(22px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:18px;background:var(--accent);color:#fff;font-size:28px;box-shadow:0 8px 24px rgba(47,107,255,.35);z-index:20}
 .kv{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -311,7 +331,7 @@ function lock(reason){
   if (ocrWorker){ ocrWorker.terminate().catch(() => {}); ocrWorker = null; ocrLoading = null; }
   DEK = null; clearDek2(); items = [];
   closeSheet(); closeViewer();
-  blobUrls.forEach(u => URL.revokeObjectURL(u)); blobUrls = [];
+  blobUrls.forEach(u => URL.revokeObjectURL(u)); blobUrls = []; thumbCache.clear();
   $("list").replaceChildren(); $("up").value = "";
   if (user && meta) showUnlock();
   if (reason) toast(reason);
@@ -548,14 +568,55 @@ const last4 = n => { const d = String(n || "").replace(/\D/g, ""); return d ? "�
 const digits = n => String(n || "").replace(/\D/g, "");
 function copyLine(it){ return it.type === "account" ? [it.institution, it.number].filter(Boolean).join(" ") : digits(it.number); }
 
+const ISSUER_COLOR = { "신한":"#1f4fd8,#0b2a86", "삼성":"#1a3fae,#0b1f5c", "현대":"#2b2b2b,#000", "국민":"#7a6a52,#3b3226", "롯데":"#e3262f,#8e0f16", "우리":"#1d74c6,#0b3f73", "하나":"#0f9b8e,#05544c", "농협":"#1aa35b,#0b5b31", "BC":"#ee4b3e,#9b1f16", "기업":"#2a64b8,#123a74", "카카오":"#f5d33d,#b8961b", "토스":"#3182f6,#1453b5", "씨티":"#1b67b3,#0a3563" };
+function issuerGrad(inst){ for (const [k, v] of Object.entries(ISSUER_COLOR)) if ((inst || "").includes(k)) return v; return "#3a4457,#151a24"; }
+const shortIssuer = inst => (inst || "").replace(/카드$/, "") || "CARD";
+function maskCard(n, long){ const d = digits(n); if (d.length < 8) return n || ""; return d.slice(0, 4) + (long ? " •••• •••• " : " •••• ") + d.slice(-4); }
+const thumbCache = new Map();
+function cardArt(it, big){
+  const g = issuerGrad(it.institution), d = digits(it.number);
+  return `<div class="${big ? "cardhero" : "cthumb"}" style="background:linear-gradient(135deg,${g})" ${it.images?.length ? `data-thumb="${it.images[0]}"` : ""}>
+    <span class="gi">${esc(shortIssuer(it.institution))}</span><span class="gc"></span>
+    ${big ? `<span class="gn">${esc(maskCard(it.number, true))}</span>` : `<span class="gl">${esc(d.slice(-4))}</span>`}</div>`;
+}
+function fillThumbs(root){
+  for (const el of root.querySelectorAll("[data-thumb]")){
+    const id = el.dataset.thumb;
+    const put = url => { const im = document.createElement("img"); im.src = url; im.alt = ""; el.appendChild(im); };
+    if (thumbCache.has(id)) put(thumbCache.get(id));
+    else loadBlobUrl(id, false).then(url => { thumbCache.set(id, url); if (document.body.contains(el)) put(url); }).catch(() => {});
+  }
+}
+function cardRow(it){
+  const brand = cardBrand(digits(it.number));
+  const nick = it.title || it.product || it.institution || "이름 없는 카드";
+  const prod = it.product && it.product !== nick ? it.product : "";
+  return `<div class="citem">
+    <div class="main" data-open="${it.id}">
+      ${cardArt(it, false)}
+      <div class="ctext">
+        <div class="nick">${esc(nick)}${it.secret ? '<span class="badge">CVC</span>' : ""}</div>
+        ${prod ? `<div class="prod">${esc(prod)}</div>` : ""}
+        <div class="cnum">${esc(maskCard(it.number))}${it.expiry ? `<span class="exp">${esc(it.expiry)}</span>` : ""}</div>
+        <div class="cmeta">${esc(it.institution || "카드사 미입력")}${brand ? `<span class="brandpill">${esc(brand === "American Express" ? "AMEX" : brand.toUpperCase())}</span>` : ""}</div>
+      </div>
+    </div>
+    <button class="copy-chip" data-copy="${it.id}">복사</button>
+  </div>`;
+}
 function renderList(){
   const q = $("q").value.trim().toLowerCase();
-  const list = items.filter(it => it.type === tab).filter(it => !q || [it.title, it.institution, it.holder, it.memo].join(" ").toLowerCase().includes(q));
+  const list = items.filter(it => it.type === tab).filter(it => !q || [it.title, it.product, it.institution, it.holder, it.memo].join(" ").toLowerCase().includes(q));
   const root = $("list");
   if (!list.length){ root.innerHTML = `<div class="empty">${q ? "검색 결과가 없습니다." : (tab === "account" ? "등록된 계좌가 없습니다.<br>＋ 버튼으로 추가하세요." : "등록된 카드가 없습니다.<br>＋ 버튼으로 추가하세요.")}</div>`; return; }
   const groups = {};
   for (const it of list){ const g = it.institution || "기타"; (groups[g] ||= []).push(it); }
   const names = Object.keys(groups).sort((a, b) => a.localeCompare(b, "ko"));
+  if (tab === "card"){
+    // 카드사는 각 줄에 표시되므로 묶음 제목 없이 카드사 → 별칭 순으로 정렬
+    root.innerHTML = '<div style="height:4px"></div>' + names.flatMap(g => groups[g].sort((a,b) => (a.title||a.product||"").localeCompare(b.title||b.product||"", "ko"))).map(cardRow).join("");
+    fillThumbs(root); return;
+  }
   root.innerHTML = names.map(g => `<div class="group-title">${esc(g)}</div>` + groups[g].sort((a,b) => (a.title||"").localeCompare(b.title||"", "ko")).map(it => `
     <div class="item">
       <div class="main" data-open="${it.id}">
@@ -669,9 +730,10 @@ async function openDetail(it){
   const isAcc = it.type === "account";
   const s = openSheet(`
     <div class="sheet-head"><h2>${esc(it.title || it.institution || "상세")}</h2><button class="icon-btn" data-x>✕</button></div>
-    ${isAcc ? `<button class="btn primary block" data-c="${esc(copyLine(it))}" style="margin-bottom:6px">은행명 + 계좌번호 복사</button>` : ""}
+    ${isAcc ? `<button class="btn primary block" data-c="${esc(copyLine(it))}" style="margin-bottom:6px">은행명 + 계좌번호 복사</button>` : cardArt(it, true)}
     <div>
-      ${kv(isAcc ? "은행" : "카드사", it.institution, true)}
+      ${isAcc ? "" : kv("카드 이름", it.product, false)}
+      ${kv(isAcc ? "은행" : "카드사", (it.institution || "") + (isAcc ? "" : (cardBrand(digits(it.number)) ? " · " + cardBrand(digits(it.number)) : "")), isAcc)}
       ${kv(isAcc ? "계좌번호" : "카드번호", it.number, true, true)}
       ${kv(isAcc ? "예금주" : "명의자", it.holder, true)}
       ${isAcc ? "" : kv("유효기간", it.expiry, true, true)}
@@ -684,6 +746,7 @@ async function openDetail(it){
   s.querySelector("[data-x]").onclick = closeSheet;
   s.onclick = e => { const c = e.target.closest("[data-c]"); if (c) copy(c.dataset.c, isAcc && c.classList.contains("primary") ? "은행명과 계좌번호를 복사했습니다" : "복사했습니다"); };
   s.querySelector("#btnEdit").onclick = () => openEditor(it);
+  fillThumbs(s);
   s.querySelector("#btnDel").onclick = () => confirmDelete(it);
   // 공개 사진(1차) 불러오기
   for (const el of s.querySelectorAll("[data-img]")){
@@ -726,6 +789,7 @@ function confirmDelete(it){
 }
 
 /* ============================ 등록·수정 ============================ */
+// ===== 인식 결과 해석기 (앱과 동일 코드) =====
 // ===== 인식 결과 해석기 (앱과 동일 코드) =====
 // ===== 인식 결과 해석기 (앱과 동일 코드) =====
 // ===== 인식 결과 해석기 (앱과 동일 코드) =====
@@ -793,6 +857,17 @@ function parseFinance(raw, type, hints = {}){
       if (!out.cvc){
         const idx = lines.findIndex(l => /^(?:0[1-9]|1[0-2])\s*[\/.]\s*\d{2}$/.test(l));
         if (idx >= 0 && lines[idx + 1] && /^\d{3}$/.test(lines[idx + 1])) out.cvc = lines[idx + 1];
+      }
+    }
+    // 카드 상품명: "CARD"·"카드"가 들어간 줄에서 카드사 이름을 빼고도 글자가 남으면 상품명으로 본다 (예: ONE THE CARD)
+    {
+      const issuerWords = CARDS.flatMap(([n, ks]) => [n, ...ks]).map(k => k.toUpperCase()).sort((a, b) => b.length - a.length);
+      for (const l of lines){
+        if (!/card|카드/i.test(l) || /\d{3,}/.test(l) || l.length > 30) continue;
+        let rest = l.toUpperCase();
+        for (const k of issuerWords) rest = rest.split(k).join(" ");
+        rest = rest.replace(/CARD|카드|CHECK|체크|[^A-Z가-힣]/g, "");
+        if (rest.length >= 2){ out.product = l.replace(/\s+/g, " ").trim(); break; }
       }
     }
     // 영문 이름: 줄마다 알파벳 단어 2~3개(대문자 위주), 카드 문구는 제외
@@ -873,7 +948,7 @@ function mergeParsed(list){
   const v = nums.find(r => r.numberValid) || nums[0];
   if (v){ out.number = v.number; out.numberValid = !!v.numberValid; }
   // 올바른 카드번호를 읽은 회차의 값을 먼저 쓰고, 없는 항목만 다른 회차에서 채운다
-  for (const k of ["institution", "holder", "expiry", "cvc", "brand"]){ const r = (v && v[k]) ? v : list.find(x => x[k]); if (r) out[k] = r[k]; }
+  for (const k of ["product", "institution", "holder", "expiry", "cvc", "brand"]){ const r = (v && v[k]) ? v : list.find(x => x[k]); if (r) out[k] = r[k]; }
   return out;
 }
 async function ocrSmart(blob, type, onPass, hints){
@@ -933,7 +1008,9 @@ function openEditor(orig){
         <div class="ocr-status" id="ocrStatus">${esc(ocrMsg) || (isAcc ? "통장·앱 화면 캡처나 사진에서 은행, 계좌번호, 예금주를 읽어옵니다." : "카드 사진에서 카드사, 번호, 유효기간, CVC를 읽어옵니다. 번호가 뒷면에 있는 카드는 아래 '뒷면 찍기'를 쓰세요.")}</div>
         ${ocrRaw ? `<details class="raw"><summary>인식된 글자 전체 보기</summary><pre>${esc(ocrRaw)}</pre></details>` : ""}
       </div>
-      <div class="field"><label>이름 (예: 급여통장, 생활비카드)</label><input id="fTitle" value="${esc(it.title)}"></div>
+      ${isAcc ? `<div class="field"><label>이름 (예: 급여통장, 생활비통장)</label><input id="fTitle" value="${esc(it.title)}"></div>`
+        : `<div class="row"><div class="field"><label>별칭 (예: 생활비카드)</label><input id="fTitle" value="${esc(it.title)}"></div>
+           <div class="field"><label>카드 이름 (원래 상품명)</label><input id="fProd" class="${H("product")}" value="${esc(it.product)}" placeholder="예: ONE THE CARD"></div></div>`}
       <div class="row"><div class="field"><label>${isAcc ? "은행" : "카드사"}</label><input id="fInst" class="${H("institution")}" value="${esc(it.institution)}" list="instList" placeholder="눌러서 고르기"></div>
         <div class="field"><label>${isAcc ? "예금주" : "명의자"}</label><input id="fHolder" class="${H("holder")}" value="${esc(it.holder)}" list="holderList" placeholder="눌러서 고르기"></div></div>
       <datalist id="holderList">${ocrHints().holders.map(h => `<option value="${esc(h)}">`).join("")}</datalist>
@@ -941,7 +1018,7 @@ function openEditor(orig){
       <div class="field"><label>${isAcc ? "계좌번호" : "카드번호"}</label><input id="fNum" class="${H("number")}" value="${esc(it.number)}" inputmode="numeric" autocomplete="off"></div>
       ${isAcc ? "" : `<div class="field"><label>유효기간 (MM/YY)</label><input id="fExp" class="${H("expiry")}" value="${esc(it.expiry)}" inputmode="numeric" placeholder="MM/YY" maxlength="5"></div>`}
       <div class="field"><label>메모 (용도, 연결 자동이체 등)</label><textarea id="fMemo">${esc(it.memo)}</textarea></div>
-      <div class="field"><label>${isAcc ? "통장·앱 캡처 사진" : "카드 앞면 사진"} (1차 잠금)</label>
+      <div class="field"><label>${isAcc ? "통장·앱 캡처 사진" : "카드 이미지·앞면 사진 (첫 장이 목록의 카드 그림)"} (1차 잠금)</label>
         <div class="thumbs" id="pubBox">
           ${(it.images || []).filter(id => !removedPub.includes(id)).map(id => `<div class="thumb" data-old="${id}"><span class="spinner"></span><span class="x" data-rm-old="${id}">✕</span></div>`).join("")}
           ${newPub.map((p, i) => `<div class="thumb"><img src="${p.url}" alt=""><span class="x" data-rm-new="${i}">✕</span></div>`).join("")}
@@ -970,7 +1047,7 @@ function openEditor(orig){
     s.querySelectorAll("[data-ocr]").forEach(inp => inp.onchange = e => { const f = e.target.files[0]; if (f) handleImage(f, inp.dataset.ocr === "back"); });
     s.querySelector("#btnPasteClip").onclick = pasteClip;
     // 입력 칸을 고치면 노란 표시 해제
-    [["fInst","institution"],["fHolder","holder"],["fNum","number"],["fExp","expiry"],["fCvc","cvc"]].forEach(([id, k]) => { const el = s.querySelector("#" + id); if (el) el.addEventListener("input", () => { hits.delete(k); el.classList.remove("hit"); }); });
+    [["fProd","product"],["fInst","institution"],["fHolder","holder"],["fNum","number"],["fExp","expiry"],["fCvc","cvc"]].forEach(([id, k]) => { const el = s.querySelector("#" + id); if (el) el.addEventListener("input", () => { hits.delete(k); el.classList.remove("hit"); }); });
     const rb = s.querySelector("[data-rm-back]"); if (rb) rb.onclick = e => { e.preventDefault(); collect(); newBack = null; render(); };
     const cs = s.querySelector("#btnClearSec"); if (cs) cs.onclick = () => { collect(); clearSecret = true; render(); };
     const exp = s.querySelector("#fExp"); if (exp) exp.oninput = () => { let v = exp.value.replace(/\D/g, "").slice(0, 4); if (v.length > 2) v = v.slice(0, 2) + "/" + v.slice(2); exp.value = v; };
@@ -979,20 +1056,20 @@ function openEditor(orig){
   let pendingCvc = "";
   const collect = () => {
     const g = id => document.getElementById(id)?.value?.trim() ?? "";
-    it.title = g("fTitle"); it.institution = g("fInst"); it.holder = g("fHolder"); it.number = g("fNum"); it.memo = document.getElementById("fMemo")?.value ?? "";
+    it.title = g("fTitle"); if (document.getElementById("fProd")) it.product = g("fProd"); it.institution = g("fInst"); it.holder = g("fHolder"); it.number = g("fNum"); it.memo = document.getElementById("fMemo")?.value ?? "";
     if (document.getElementById("fExp")) it.expiry = g("fExp");
     if (document.getElementById("fCvc")) pendingCvc = g("fCvc") || pendingCvc;
   };
   const setStatus = t => { ocrMsg = t; const el = document.getElementById("ocrStatus"); if (el) el.textContent = t; };
   const applyParsed = (r, backOnly) => {
     const got = [];
-    const names = { institution: it.type === "card" ? "카드사" : "은행", number: it.type === "card" ? "카드번호" : "계좌번호", holder: it.type === "card" ? "명의자" : "예금주", expiry: "유효기간", cvc: "CVC" };
-    for (const k of backOnly ? ["cvc"] : ["institution", "number", "holder", "expiry", "cvc"]){
+    const names = { product: "카드 이름", institution: it.type === "card" ? "카드사" : "은행", number: it.type === "card" ? "카드번호" : "계좌번호", holder: it.type === "card" ? "명의자" : "예금주", expiry: "유효기간", cvc: "CVC" };
+    for (const k of backOnly ? ["cvc"] : ["product", "institution", "number", "holder", "expiry", "cvc"]){
       if (!r[k]) continue;
-      if (k === "expiry" && it.type !== "card") continue;
+      if ((k === "expiry" || k === "product") && it.type !== "card") continue;
       if (k === "cvc"){ if (it.type !== "card") continue; pendingCvc = r.cvc; }
       else it[k] = r[k];
-      if (k === "institution" && !it.title) it.title = r[k];
+      if ((k === "product" || k === "institution") && !it.title && it.type !== "card") it.title = r[k];
       hits.add(k); got.push(names[k]);
     }
     return got;
@@ -1075,7 +1152,7 @@ function openEditor(orig){
         const o = await C.seal(DEK2, enc.encode(JSON.stringify(sec)));
         secret = { iv: b64(o.iv), ct: b64(o.ct) }; secretBlobs = backId ? [backId] : [];
       }
-      const rec = { type: it.type, title: it.title, institution: it.institution, holder: it.holder, number: it.number,
+      const rec = { type: it.type, title: it.title, product: it.type === "card" ? (it.product || "") : "", institution: it.institution, holder: it.holder, number: it.number,
         expiry: it.type === "card" ? (it.expiry || "") : "", memo: it.memo, images, secret, secretBlobs, updatedAt: Date.now() };
       const sealed = await C.sealJSON(DEK, rec);
       await setDoc(P.item(id), { iv: toBytes(sealed.iv), ct: toBytes(sealed.ct), updatedAt: serverTimestamp() });
