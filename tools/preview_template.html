@@ -61,6 +61,8 @@ const sample = [
   { id:"a3", type:"account", title:"비상금", institution:"토스뱅크", number:"1000-1234-5678", holder:"박민수", memo:"파킹통장" },
   { id:"a4", type:"account", title:"아이 용돈", institution:"KB국민은행", number:"987654-02-112233", holder:"박민수" },
   { id:"a5", type:"account", title:"청약", institution:"우리은행", number:"1002-123-456789", holder:"박민수" },
+  { id:"a6", type:"account", title:"적금", institution:"NH농협은행", number:"302-1234-5678-91", holder:"박민수" },
+  { id:"a7", type:"account", title:"우체국 보험", institution:"우체국", number:"012345-01-012345", holder:"박민수" },
   { id:"c1", type:"card", title:"생활비카드", product:"ONE THE CARD", institution:"하나카드", number:"4000 1234 5678 9017", expiry:"09/27", holder:"PARK MINSU", images:["photo"], secret:{ cvc:"117" } },
   { id:"c2", type:"card", title:"주유카드", product:"현대카드 ZERO Edition2", institution:"현대카드", number:"5409 1234 5678 9011", expiry:"12/28", holder:"PARK MINSU", secret:{ cvc:"482" } },
   { id:"c3", type:"card", title:"교통카드", product:"", institution:"BC카드", number:"9410 1234 5678 9012", expiry:"03/29", holder:"PARK MINSU" },
@@ -78,7 +80,7 @@ function renderList(){
   const names = Object.keys(groups).sort((a, b) => a.localeCompare(b, "ko"));
   const root = $("list");
   if (tab === "card"){ root.innerHTML = '<div style="height:4px"></div>' + names.flatMap(g => groups[g]).map(cardRow).join(""); fillThumbs(root); }
-  else root.innerHTML = names.map(g => `<div class="grp"><div class="group-title">${esc(g)}</div>` + groups[g].map(accountRow).join("") + `</div>`).join("");
+  else root.innerHTML = '<div style="height:4px"></div>' + names.flatMap(g => groups[g]).map(accountRow).join("");
 }
 function closeSheet(){ $("sheetRoot").replaceChildren(); }
 function openDetail(it){

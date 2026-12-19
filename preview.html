@@ -76,6 +76,13 @@ h2{font-size:17px;margin:0 0 12px}
 .ctext .cnum .no{font-variant-numeric:tabular-nums;letter-spacing:.03em;font-size:clamp(12px,3.6vw,13.5px);white-space:nowrap}
 .ctext .cnum .exp{color:var(--muted);font-size:11.5px;white-space:nowrap}
 .iss-short{display:none}
+.aitem{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 10px 12px 12px;margin-bottom:8px}
+.aitem .main{flex:1;min-width:0;cursor:pointer;display:flex;gap:12px;align-items:center}
+.bbadge{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12.5px;letter-spacing:-.02em;box-shadow:0 1px 3px rgba(0,0,0,.2),0 0 0 1px rgba(127,127,127,.25)}
+.atext{flex:1;min-width:0}
+.atext .nick{font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.atext .ano{font-variant-numeric:tabular-nums;letter-spacing:.02em;font-size:clamp(12.5px,3.7vw,14px);margin-top:2px;white-space:nowrap}
+.atext .ameta{font-size:11px;color:var(--muted);opacity:.8;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:380px){.cthumb,.cleft{width:72px}.iss-full{display:none}.iss-short{display:inline}.citem{gap:8px}.citem .main{gap:9px}.citem .copy-chip{padding:7px 8px;font-size:12px}}
 .kv .v.mono{white-space:nowrap;overflow-x:auto;word-break:normal;font-size:clamp(12px,3.8vw,15px);letter-spacing:0!important}
 @media(max-width:380px){.kv .k{width:62px}.kv{gap:8px}}
@@ -226,11 +233,24 @@ function cardRow(it){
     <button class="copy-chip" data-copy="${it.id}">복사</button>
   </div>`;
 }
+// 은행 표시: 공식 로고 대신 은행 이름 약칭과 색으로 만든 원형 배지
+const BANK_BADGE = [["국민","KB","#7a6a52"],["신한","신한","#1f4fd8"],["우리","우리","#1d74c6"],["하나","하나","#0f9b8e"],["농협","NH","#1aa35b"],["기업","IBK","#2a64b8"],["카카오","카카오","#3c3c3c"],["토스","토스","#3182f6"],["케이뱅크","K","#2f2f8f"],["K뱅크","K","#2f2f8f"],["SC","SC","#0b7a3e"],["제일","SC","#0b7a3e"],["우체국","우체국","#d9342b"],["새마을","MG","#1a6bb5"],["신협","신협","#1b6fbf"],["수협","수협","#1675c9"],["부산","부산","#d22630"],["대구","대구","#0f5fb3"],["iM","iM","#0f5fb3"],["광주","광주","#1e4fa3"],["전북","전북","#1e4fa3"],["경남","경남","#c8102e"],["제주","제주","#1e88c7"],["씨티","씨티","#1b67b3"]];
+function bankBadge(inst){
+  const n = inst || "";
+  const hit = BANK_BADGE.find(([k]) => n.includes(k));
+  const label = hit ? hit[1] : (n.replace(/은행|뱅크|금고/g, "").slice(0, 2) || "?");
+  const color = hit ? hit[2] : "#667085";
+  return `<div class="bbadge" style="background:${color};${label.length >= 3 ? "font-size:10.5px;" : ""}">${esc(label)}</div>`;
+}
 function accountRow(it){
-  return `<div class="item">
+  return `<div class="aitem">
       <div class="main" data-open="${it.id}">
-        <div class="t">${esc(it.title || it.institution || "이름 없음")}</div>
-        <div class="s">${esc(it.institution || "")} · ${esc(last4(it.number))}${it.holder ? " · " + esc(it.holder) : ""}</div>
+        ${bankBadge(it.institution)}
+        <div class="atext">
+          <div class="nick">${esc(it.title || it.institution || "이름 없음")}</div>
+          <div class="ano">${esc(it.number || "")}</div>
+          <div class="ameta">${esc(it.institution || "은행 미입력")}${it.holder ? " · " + esc(it.holder) : ""}</div>
+        </div>
       </div>
       <button class="copy-chip" data-copy="${it.id}">복사</button>
     </div>`;
@@ -250,6 +270,8 @@ const sample = [
   { id:"a3", type:"account", title:"비상금", institution:"토스뱅크", number:"1000-1234-5678", holder:"박민수", memo:"파킹통장" },
   { id:"a4", type:"account", title:"아이 용돈", institution:"KB국민은행", number:"987654-02-112233", holder:"박민수" },
   { id:"a5", type:"account", title:"청약", institution:"우리은행", number:"1002-123-456789", holder:"박민수" },
+  { id:"a6", type:"account", title:"적금", institution:"NH농협은행", number:"302-1234-5678-91", holder:"박민수" },
+  { id:"a7", type:"account", title:"우체국 보험", institution:"우체국", number:"012345-01-012345", holder:"박민수" },
   { id:"c1", type:"card", title:"생활비카드", product:"ONE THE CARD", institution:"하나카드", number:"4000 1234 5678 9017", expiry:"09/27", holder:"PARK MINSU", images:["photo"], secret:{ cvc:"117" } },
   { id:"c2", type:"card", title:"주유카드", product:"현대카드 ZERO Edition2", institution:"현대카드", number:"5409 1234 5678 9011", expiry:"12/28", holder:"PARK MINSU", secret:{ cvc:"482" } },
   { id:"c3", type:"card", title:"교통카드", product:"", institution:"BC카드", number:"9410 1234 5678 9012", expiry:"03/29", holder:"PARK MINSU" },
@@ -267,7 +289,7 @@ function renderList(){
   const names = Object.keys(groups).sort((a, b) => a.localeCompare(b, "ko"));
   const root = $("list");
   if (tab === "card"){ root.innerHTML = '<div style="height:4px"></div>' + names.flatMap(g => groups[g]).map(cardRow).join(""); fillThumbs(root); }
-  else root.innerHTML = names.map(g => `<div class="grp"><div class="group-title">${esc(g)}</div>` + groups[g].map(accountRow).join("") + `</div>`).join("");
+  else root.innerHTML = '<div style="height:4px"></div>' + names.flatMap(g => groups[g]).map(accountRow).join("");
 }
 function closeSheet(){ $("sheetRoot").replaceChildren(); }
 function openDetail(it){
