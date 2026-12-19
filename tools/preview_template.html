@@ -70,6 +70,7 @@ const sample = [
   { id:"c5", type:"card", title:"해외결제", product:"삼성카드 taptap O", institution:"삼성카드", number:"3714 496353 98431", expiry:"05/30", holder:"PARK MINSU", secret:{ cvc:"1234" } },
 ];
 const items = sample;
+const bankIcons = {};
 const loadBlobUrl = async () => "preview-card.jpg";
 let tab = "card";
 function toast(m){ const t = document.createElement("div"); t.className = "toast"; t.textContent = m; $("toastRoot").replaceChildren(t); setTimeout(() => t.remove(), 1500); }
@@ -80,7 +81,7 @@ function renderList(){
   const names = Object.keys(groups).sort((a, b) => a.localeCompare(b, "ko"));
   const root = $("list");
   if (tab === "card"){ root.innerHTML = '<div style="height:4px"></div>' + names.flatMap(g => groups[g]).map(cardRow).join(""); fillThumbs(root); }
-  else root.innerHTML = '<div style="height:4px"></div>' + names.flatMap(g => groups[g]).map(accountRow).join("");
+  else { root.innerHTML = '<div style="height:4px"></div>' + names.flatMap(g => groups[g]).map(accountRow).join(""); fillThumbs(root); }
 }
 function closeSheet(){ $("sheetRoot").replaceChildren(); }
 function openDetail(it){

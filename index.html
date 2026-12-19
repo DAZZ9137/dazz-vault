@@ -84,6 +84,9 @@ h2{font-size:17px;margin:0 0 12px}
 .aitem{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 10px 12px 12px;margin-bottom:8px}
 .aitem .main{flex:1;min-width:0;cursor:pointer;display:flex;gap:12px;align-items:center}
 .bbadge{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12.5px;letter-spacing:-.02em;box-shadow:0 1px 3px rgba(0,0,0,.2),0 0 0 1px rgba(127,127,127,.25)}
+.bbadge.img{position:relative;overflow:hidden;background:#fff}
+.bbadge.img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.iconbar{display:flex;align-items:center;gap:12px;margin:2px 0 10px}
 .atext{flex:1;min-width:0}
 .atext .nick{font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .atext .ano{font-variant-numeric:tabular-nums;letter-spacing:.02em;font-size:clamp(12.5px,3.7vw,14px);margin-top:2px;white-space:nowrap}
@@ -343,6 +346,7 @@ let DEK = null;       // 1차 데이터 키 (메모리에만)
 let DEK2 = null;      // 2차 데이터 키 (열람 순간에만)
 let dek2Timer = null;
 let items = [];       // 복호화된 항목 (메모리에만)
+let bankIcons = {};   // 은행 이름 → { id, blob } : 사용자가 직접 넣은 은행 아이콘 (암호화 저장)
 let tab = "account";
 let blobUrls = [];
 let autoLockMin = Number(localStorage.getItem("vault.autolock") || 3);
@@ -354,7 +358,7 @@ function show(view){
 /* ============================ 잠금 ============================ */
 function lock(reason){
   if (ocrWorker){ ocrWorker.terminate().catch(() => {}); ocrWorker = null; ocrLoading = null; }
-  DEK = null; clearDek2(); items = [];
+  DEK = null; clearDek2(); items = []; bankIcons = {};
   closeSheet(); closeViewer();
   blobUrls.forEach(u => URL.revokeObjectURL(u)); blobUrls = []; thumbCache.clear();
   $("list").replaceChildren(); $("up").value = "";
@@ -570,13 +574,14 @@ async function removeBio(id){
 
 async function loadItems(){
   const snap = await getDocs(P.items());
-  const out = [];
+  const out = [], icons = {};
   for (const d of snap.docs){
     const x = d.data();
-    try { const obj = await C.openJSON(DEK, fromBytes(x.iv), fromBytes(x.ct)); obj.id = d.id; out.push(obj); }
+    try { const obj = await C.openJSON(DEK, fromBytes(x.iv), fromBytes(x.ct)); obj.id = d.id;
+      if (obj.type === "icon") icons[obj.institution] = { id: d.id, blob: obj.blob }; else out.push(obj); }
     catch { /* 손상된 항목은 건너뜀 */ }
   }
-  items = out;
+  items = out; bankIcons = icons;
 }
 
 function enterMain(){ show("vMain"); lastAct = Date.now(); renderList(); }
@@ -633,12 +638,14 @@ function cardRow(it){
 }
 // 은행 표시: 공식 로고 대신 은행 이름 약칭과 색으로 만든 원형 배지
 const BANK_BADGE = [["국민","KB","#7a6a52"],["신한","신한","#1f4fd8"],["우리","우리","#1d74c6"],["하나","하나","#0f9b8e"],["농협","NH","#1aa35b"],["기업","IBK","#2a64b8"],["카카오","카카오","#3c3c3c"],["토스","토스","#3182f6"],["케이뱅크","K","#2f2f8f"],["K뱅크","K","#2f2f8f"],["SC","SC","#0b7a3e"],["제일","SC","#0b7a3e"],["우체국","우체국","#d9342b"],["새마을","MG","#1a6bb5"],["신협","신협","#1b6fbf"],["수협","수협","#1675c9"],["부산","부산","#d22630"],["대구","대구","#0f5fb3"],["iM","iM","#0f5fb3"],["광주","광주","#1e4fa3"],["전북","전북","#1e4fa3"],["경남","경남","#c8102e"],["제주","제주","#1e88c7"],["씨티","씨티","#1b67b3"]];
-function bankBadge(inst){
+function bankBadge(inst, big){
   const n = inst || "";
+  const sz = big ? "width:64px;height:64px;font-size:16px;" : "";
+  if (bankIcons[n]) return `<div class="bbadge img" style="${sz}" data-thumb="${bankIcons[n].blob}"></div>`;
   const hit = BANK_BADGE.find(([k]) => n.includes(k));
   const label = hit ? hit[1] : (n.replace(/은행|뱅크|금고/g, "").slice(0, 2) || "?");
   const color = hit ? hit[2] : "#667085";
-  return `<div class="bbadge" style="background:${color};${label.length >= 3 ? "font-size:10.5px;" : ""}">${esc(label)}</div>`;
+  return `<div class="bbadge" style="background:${color};${label.length >= 3 && !big ? "font-size:10.5px;" : ""}${sz}">${esc(label)}</div>`;
 }
 function accountRow(it){
   return `<div class="aitem">
@@ -668,6 +675,7 @@ function renderList(){
   }
   // 은행 배지가 각 줄에 있으므로 묶음 제목 없이 은행 → 이름 순으로 정렬
   root.innerHTML = '<div style="height:4px"></div>' + names.flatMap(g => groups[g].sort((a,b) => (a.title||"").localeCompare(b.title||"", "ko"))).map(accountRow).join("");
+  fillThumbs(root);
 }
 $("list").onclick = e => {
   const c = e.target.closest("[data-copy]"); if (c){ const it = items.find(x => x.id === c.dataset.copy); copy(copyLine(it), it.type === "account" ? "은행명과 계좌번호를 복사했습니다" : "카드번호를 복사했습니다"); return; }
@@ -770,11 +778,35 @@ function kv(label, value, copyable, mono){
   const stack = mono && String(value).length > 12;   // 긴 번호는 라벨 아래 한 줄 전체로
   return `<div class="kv ${stack ? "stack" : ""}"><div class="k">${label}</div><div class="v ${mono ? "mono" : ""}">${esc(value)}</div>${copyable ? `<button class="mini" data-c="${esc(value)}">복사</button>` : ""}</div>`;
 }
+// 은행 아이콘: 사용자가 고른 이미지를 정사각형 작은 그림으로 줄여 암호화 저장 (같은 은행의 모든 계좌에 적용)
+async function squareIcon(file){
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+  const side = Math.min(img.naturalWidth, img.naturalHeight), cv = document.createElement("canvas"); cv.width = cv.height = 160;
+  const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 160, 160);
+  g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 160, 160); URL.revokeObjectURL(img.src);
+  return new Uint8Array(await (await new Promise(r => cv.toBlob(r, "image/jpeg", 0.9))).arrayBuffer());
+}
+async function setBankIcon(inst, file){
+  const old = bankIcons[inst];
+  if (!file){
+    if (!old) return;
+    const b = writeBatch(db); b.delete(P.item(old.id)); b.delete(P.blob(old.blob)); await b.commit();
+    delete bankIcons[inst]; return;
+  }
+  const blob = await saveBlob(await squareIcon(file), false);
+  const id = old?.id || newId();
+  const sealed = await C.sealJSON(DEK, { type: "icon", institution: inst, blob, updatedAt: Date.now() });
+  await setDoc(P.item(id), { iv: toBytes(sealed.iv), ct: toBytes(sealed.ct), updatedAt: serverTimestamp() });
+  if (old?.blob) await setDoc(P.blob(old.blob), null).catch(() => {});
+  bankIcons[inst] = { id, blob };
+}
 async function openDetail(it){
   const isAcc = it.type === "account";
   const s = openSheet(`
     <div class="sheet-head"><h2>${esc(it.title || it.institution || "상세")}</h2><button class="icon-btn" data-x>✕</button></div>
-    ${isAcc ? `<button class="btn primary block" data-c="${esc(copyLine(it))}" style="margin-bottom:6px">은행명 + 계좌번호 복사</button>` : cardArt(it, true)}
+    ${isAcc ? `<div class="iconbar">${bankBadge(it.institution, true)}<div style="flex:1"><div class="muted">${esc(it.institution || "은행 미입력")} 아이콘</div>
+        ${it.institution ? `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><label class="mini" style="cursor:pointer">이미지로 바꾸기<input type="file" accept="image/*" id="iconPick" class="hidden"></label>${bankIcons[it.institution] ? `<button class="mini" id="iconReset">기본 배지로</button>` : ""}</div>` : ""}</div></div>
+      <button class="btn primary block" data-c="${esc(copyLine(it))}" style="margin-bottom:6px">은행명 + 계좌번호 복사</button>` : cardArt(it, true)}
     <div>
       ${isAcc ? "" : kv("카드 이름", it.product, false)}
       ${kv(isAcc ? "은행" : "카드사", (it.institution || "") + (isAcc ? "" : (cardBrand(digits(it.number)) ? " · " + cardBrand(digits(it.number)) : "")), isAcc)}
@@ -791,6 +823,10 @@ async function openDetail(it){
   s.onclick = e => { const c = e.target.closest("[data-c]"); if (c) copy(c.dataset.c, isAcc && c.classList.contains("primary") ? "은행명과 계좌번호를 복사했습니다" : "복사했습니다"); };
   s.querySelector("#btnEdit").onclick = () => openEditor(it);
   fillThumbs(s);
+  const ip = s.querySelector("#iconPick");
+  if (ip) ip.onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await setBankIcon(it.institution, f); openDetail(it); renderList(); toast(`${it.institution} 아이콘을 바꿨습니다`); } catch (err){ toast("아이콘 저장 실패: " + (err.message || err)); } };
+  const ir = s.querySelector("#iconReset");
+  if (ir) ir.onclick = async () => { try { await setBankIcon(it.institution, null); openDetail(it); renderList(); toast("기본 배지로 되돌렸습니다"); } catch (err){ toast("실패: " + (err.message || err)); } };
   s.querySelector("#btnDel").onclick = () => confirmDelete(it);
   // 공개 사진(1차) 불러오기
   for (const el of s.querySelectorAll("[data-img]")){
