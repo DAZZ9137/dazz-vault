@@ -172,15 +172,16 @@ const firebaseConfig = {
   projectId: "dazz-vault",
   storageBucket: "dazz-vault.firebasestorage.app",
   messagingSenderId: "169197001530",
-  appId: "1:169197001530:web:81d683fed940f9a086ce03"
+  appId: "1:169197001530:web:81d683fed940f9a086ce03",
+  databaseURL: "https://dazz-vault-default-rtdb.asia-southeast1.firebasedatabase.app"
 };
 const ALLOWED = ["lonelyms9137@gmail.com", "lovingj2@gmail.com"];
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, doc, getDoc, setDoc, getDocs, deleteDoc, collection, writeBatch, Bytes, serverTimestamp }
-  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getDatabase, ref, get, set, update }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 /* ============================ 공통 유틸 ============================ */
 const $ = id => document.getElementById(id);
@@ -190,8 +191,8 @@ const rand = n => crypto.getRandomValues(new Uint8Array(n));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const b64 = u8 => { let s=""; for (let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const toBytes = u8 => Bytes.fromUint8Array(u8);
-const fromBytes = b => b.toUint8Array();
+const toBytes = u8 => b64(u8);
+const fromBytes = s => unb64(s);
 const newId = () => Array.from(rand(12), x => x.toString(16).padStart(2,"0")).join("");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -235,15 +236,21 @@ let app, auth, db;
 if (configured){
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
-  db = initializeFirestore(app, {});
+  db = getDatabase(app);
 }
+/* Realtime Database 얇은 어댑터 (경로 문자열 기반) */
+const serverTimestamp = () => Date.now();
+const getDoc = async path => { const sn = await get(ref(db, path)); return { exists: () => sn.exists(), data: () => sn.val() }; };
+const setDoc = (path, val) => set(ref(db, path), val);
+const getDocs = async path => { const v = (await get(ref(db, path))).val() || {}; return { docs: Object.entries(v).map(([id, x]) => ({ id, data: () => x, ref: path + "/" + id })) }; };
+const writeBatch = () => { const u = {}; return { delete: p => { u[p] = null; }, set: (p, v) => { u[p] = v; }, commit: () => Object.keys(u).length ? update(ref(db), u) : Promise.resolve() }; };
 let user = null;
 const P = {
-  meta: () => doc(db, "vault", user.uid, "meta", "keys"),
-  item: id => doc(db, "vault", user.uid, "items", id),
-  items: () => collection(db, "vault", user.uid, "items"),
-  blob: id => doc(db, "vault", user.uid, "blobs", id),
-  blobs: () => collection(db, "vault", user.uid, "blobs"),
+  meta: () => `vault/${user.uid}/meta`,
+  item: id => `vault/${user.uid}/items/${id}`,
+  items: () => `vault/${user.uid}/items`,
+  blob: id => `vault/${user.uid}/blobs/${id}`,
+  blobs: () => `vault/${user.uid}/blobs`,
 };
 
 /* ============================ 상태 ============================ */
@@ -306,7 +313,7 @@ if (!configured){
       if (snap.exists()){ meta = snap.data(); $("unlockWho").textContent = u.email; $("unlockUser").value = u.email; show("vUnlock"); setTimeout(() => $("up").focus(), 50); }
       else { $("setupWho").textContent = `계정: ${u.email}`; show("vSetup"); }
     } catch (e){
-      show("vLogin"); $("loginErr").textContent = "데이터베이스 접근이 거부되었습니다. 보안 규칙을 확인하세요.";
+      show("vLogin"); $("loginErr").textContent = "데이터베이스 접근이 거부되었습니다. 보안 규칙을 확인하세요. (" + (e.code || e.message) + ")";
     }
   });
 }
@@ -711,7 +718,7 @@ function changePw(which){
 async function exportBackup(){
   try {
     const m = (await getDoc(P.meta())).data();
-    const enc64 = obj => Object.fromEntries(Object.entries(obj).filter(([, v]) => !(v && typeof v.toDate === "function")).map(([k, v]) => [k, v instanceof Bytes ? { $b: v.toBase64() } : v]));
+    const enc64 = obj => ({ ...obj });
     const out = { app:"dazz-vault", v:1, email:user.email, exportedAt:new Date().toISOString(), meta:enc64(m), items:{}, blobs:{} };
     for (const d of (await getDocs(P.items())).docs) out.items[d.id] = enc64(d.data());
     for (const d of (await getDocs(P.blobs())).docs) out.blobs[d.id] = enc64(d.data());
@@ -726,7 +733,7 @@ async function importBackup(file){
   try {
     const data = JSON.parse(await file.text());
     if (data.app !== "dazz-vault") throw new Error("이 앱의 백업 파일이 아닙니다");
-    const dec64 = obj => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, v && v.$b ? Bytes.fromBase64String(v.$b) : v]));
+    const dec64 = obj => ({ ...obj });
     const s = openSheet(`<div class="sheet-head"><h2>백업에서 복원</h2><button class="icon-btn" data-x>✕</button></div>
       <p>현재 금고의 모든 항목을 지우고 ${esc(data.exportedAt?.slice(0,10))} 백업(${Object.keys(data.items).length}개 항목)으로 바꿉니다. 복원 후에는 <b>백업 당시의 비밀번호</b>로 열어야 합니다.</p>
       <div class="row"><button class="btn" data-x>취소</button><button class="btn primary" id="go">복원</button></div>`);
@@ -742,8 +749,8 @@ async function importBackup(file){
       // 사진이 커서 묶음 크기를 작게 유지
       let b = writeBatch(db), n = 0, size = 0;
       for (const op of ops){
-        const est = op[0] === "set" ? JSON.stringify(op[2], (k, v) => v instanceof Bytes ? "x".repeat(v.toUint8Array().length) : v).length : 100;
-        if (n >= 400 || size + est > 8_000_000){ await b.commit(); b = writeBatch(db); n = 0; size = 0; }
+        const est = op[0] === "set" ? JSON.stringify(op[2]).length : 100;
+        if (n >= 400 || size + est > 6_000_000){ await b.commit(); b = writeBatch(db); n = 0; size = 0; }
         op[0] === "del" ? b.delete(op[1]) : b.set(op[1], op[2]); n++; size += est;
       }
       await b.commit();
