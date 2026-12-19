@@ -611,6 +611,15 @@ function cardRow(it){
     <button class="copy-chip" data-copy="${it.id}">복사</button>
   </div>`;
 }
+function accountRow(it){
+  return `<div class="item">
+      <div class="main" data-open="${it.id}">
+        <div class="t">${esc(it.title || it.institution || "이름 없음")}</div>
+        <div class="s">${esc(it.institution || "")} · ${esc(last4(it.number))}${it.holder ? " · " + esc(it.holder) : ""}</div>
+      </div>
+      <button class="copy-chip" data-copy="${it.id}">복사</button>
+    </div>`;
+}
 function renderList(){
   const q = $("q").value.trim().toLowerCase();
   const list = items.filter(it => it.type === tab).filter(it => !q || [it.title, it.product, it.institution, it.holder, it.memo].join(" ").toLowerCase().includes(q));
@@ -624,14 +633,7 @@ function renderList(){
     root.innerHTML = '<div style="height:4px"></div>' + names.flatMap(g => groups[g].sort((a,b) => (a.title||a.product||"").localeCompare(b.title||b.product||"", "ko"))).map(cardRow).join("");
     fillThumbs(root); return;
   }
-  root.innerHTML = names.map(g => `<div class="group-title">${esc(g)}</div>` + groups[g].sort((a,b) => (a.title||"").localeCompare(b.title||"", "ko")).map(it => `
-    <div class="item">
-      <div class="main" data-open="${it.id}">
-        <div class="t">${esc(it.title || it.institution || "이름 없음")}${it.secret ? '<span class="badge">CVC</span>' : ""}</div>
-        <div class="s">${esc(it.institution || "")} · ${esc(last4(it.number))}${it.holder ? " · " + esc(it.holder) : ""}</div>
-      </div>
-      <button class="copy-chip" data-copy="${it.id}">복사</button>
-    </div>`).join("")).join("");
+  root.innerHTML = names.map(g => `<div class="group-title">${esc(g)}</div>` + groups[g].sort((a,b) => (a.title||"").localeCompare(b.title||"", "ko")).map(accountRow).join("")).join("");
 }
 $("list").onclick = e => {
   const c = e.target.closest("[data-copy]"); if (c){ const it = items.find(x => x.id === c.dataset.copy); copy(copyLine(it), it.type === "account" ? "은행명과 계좌번호를 복사했습니다" : "카드번호를 복사했습니다"); return; }
