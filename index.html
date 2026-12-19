@@ -98,6 +98,12 @@ h2{font-size:17px;margin:0 0 12px}
 .pw-strength{height:4px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}
 .pw-strength i{display:block;height:100%;width:0;background:var(--danger);transition:.2s}
 .who{font-size:12px;color:var(--muted)}
+.ocr-box{border:1px dashed var(--accent);background:var(--accent-soft);border-radius:12px;padding:12px;margin-bottom:12px}
+.ocr-btns{display:flex;gap:6px;flex-wrap:wrap}
+.ocr-btns .btn{flex:1;min-width:100px;padding:10px 8px;font-size:13px;background:var(--panel)}
+.ocr-status{font-size:12px;color:var(--muted);margin-top:8px;min-height:16px}
+input.hit,textarea.hit{border-color:var(--warn);box-shadow:0 0 0 2px rgba(247,144,9,.25)}
+details.raw{margin-top:6px;font-size:12px;color:var(--muted)} details.raw pre{white-space:pre-wrap;word-break:break-all;margin:6px 0 0;max-height:160px;overflow:auto}
 </style>
 </head>
 <body>
@@ -302,6 +308,7 @@ function show(view){
 
 /* ============================ 잠금 ============================ */
 function lock(reason){
+  if (ocrWorker){ ocrWorker.terminate().catch(() => {}); ocrWorker = null; ocrLoading = null; }
   DEK = null; clearDek2(); items = [];
   closeSheet(); closeViewer();
   blobUrls.forEach(u => URL.revokeObjectURL(u)); blobUrls = [];
@@ -580,7 +587,7 @@ function openSheet(html){
   $("sheetBg").onclick = e => { if (e.target.id === "sheetBg") closeSheet(); };
   return $("sheet");
 }
-function closeSheet(){ clearDek2(); $("sheetRoot").replaceChildren(); }
+function closeSheet(){ clearDek2(); editorPaste = null; $("sheetRoot").replaceChildren(); }
 
 /* ============================ 사진 ============================ */
 async function compressImage(file){
@@ -719,23 +726,101 @@ function confirmDelete(it){
 }
 
 /* ============================ 등록·수정 ============================ */
+// ===== 인식 결과 해석기 (앱과 동일 코드) =====
+const BANKS = [["KB국민은행",["국민은행","KB국민","국민"]],["신한은행",["신한은행"]],["우리은행",["우리은행"]],["하나은행",["하나은행","KEB하나"]],["NH농협은행",["농협은행","NH농협","농협"]],["IBK기업은행",["기업은행","IBK"]],["카카오뱅크",["카카오뱅크","kakaobank"]],["토스뱅크",["토스뱅크","toss"]],["케이뱅크",["케이뱅크","K뱅크","kbank"]],["SC제일은행",["SC제일","제일은행"]],["우체국",["우체국"]],["새마을금고",["새마을"]],["신협",["신협"]],["수협은행",["수협"]],["부산은행",["부산은행","BNK부산"]],["대구은행",["대구은행","iM뱅크","DGB"]],["광주은행",["광주은행"]],["전북은행",["전북은행"]],["경남은행",["경남은행"]],["제주은행",["제주은행"]],["씨티은행",["씨티","citi"]]];
+const CARDS = [["신한카드",["신한카드","신한"]],["삼성카드",["삼성카드","삼성","SAMSUNG"]],["KB국민카드",["국민카드","KB국민","국민"]],["현대카드",["현대카드","현대","HYUNDAI"]],["롯데카드",["롯데카드","롯데","LOTTE"]],["우리카드",["우리카드","우리"]],["하나카드",["하나카드","하나"]],["NH농협카드",["농협카드","NH농협","농협"]],["BC카드",["BC카드","비씨","BC"]],["IBK기업카드",["기업카드","IBK"]],["카카오뱅크카드",["카카오뱅크","kakaobank"]],["토스뱅크카드",["토스뱅크","toss"]]];
+function luhn(d){ let s=0,alt=false; for(let i=d.length-1;i>=0;i--){ let n=+d[i]; if(alt){ n*=2; if(n>9) n-=9; } s+=n; alt=!alt; } return s%10===0; }
+function parseFinance(raw, type){
+  const text = String(raw||"").replace(/[|｜]/g," ").replace(/[‐‑–—−]/g,"-");
+  const flat = text.replace(/\s+/g,"");
+  const low = flat.toLowerCase();
+  const out = {};
+  // 기관
+  const list = type === "card" ? CARDS : BANKS;
+  outer: for (const [name, keys] of list) for (const k of keys) if (low.includes(k.toLowerCase())) { out.institution = name; break outer; }
+  const lines = text.split(/\n+/).map(l => l.trim()).filter(Boolean);
+  // 카드번호: 한 줄 안의 숫자 15~16자리 (공백·하이픈 허용), 룬 검사 우선
+  const cardCands = [];
+  for (const l of lines){
+    const m = l.match(/(?:\d[\s-]*){15,19}/g) || [];
+    for (const x of m){ const d = x.replace(/\D/g,""); if (d.length===15||d.length===16) cardCands.push(d); }
+  }
+  // 계좌번호: 하이픈 포함 숫자 묶음, 전체 10~16자리, 전화번호·금액 제외
+  const accCands = [];
+  for (const l of lines){
+    if (/잔액|원$|₩|고객센터|전화|tel/i.test(l) && !/계좌/.test(l)) continue;
+    const m = l.match(/\d{2,8}(?:-\d{1,8}){1,4}|\d{10,14}/g) || [];
+    for (const x of m){ const d = x.replace(/\D/g,""); if (d.length<10||d.length>16) continue; if (/^01[016789]/.test(d) && d.length<=11) continue; if (/^(15|16|18)\d{2}-?\d{4}$/.test(x)) continue; accCands.push(x); }
+  }
+  if (type === "card"){
+    const best = cardCands.find(luhn) || cardCands[0];
+    if (best) out.number = best.length===16 ? best.replace(/(\d{4})(?=\d)/g,"$1 ").trim() : best.replace(/^(\d{4})(\d{6})(\d{5})$/,"$1 $2 $3");
+    const ex = text.match(/(?:^|[^\d])(0[1-9]|1[0-2])\s*[\/.]\s*(\d{2})(?!\d)/m); if (ex) out.expiry = ex[1]+"/"+ex[2];
+    const cv = flat.match(/(?:cvc|cvv|cvc2|보안코드)[:\s]*?(\d{3,4})(?!\d)/i); if (cv) out.cvc = cv[1];
+    const nm = text.match(/^\s*([A-Z]{2,}(?:\s+[A-Z]{2,}){1,2})\s*$/m); if (nm && !/VALID|THRU|GOOD|MONTH|YEAR|CARD|VISA|MASTER/.test(nm[1])) out.holder = nm[1];
+  } else {
+    if (accCands.length) out.number = accCands[0];
+    else if (cardCands.length) out.number = cardCands[0];
+    const h = text.match(/(?:예금주|예금주명|명의|성명)\s*[:：]?\s*([가-힣]{2,5})/); if (h) out.holder = h[1];
+  }
+  return out;
+}
+
+/* ============================ 글자 인식 (기기 안에서만, 외부 전송 없음) ============================
+   인식 엔진(tesseract.js)과 한국어·영어 학습 데이터를 이 저장소에서 직접 내려받아 실행한다. */
+let ocrWorker = null, ocrLoading = null, ocrProgress = null;
+async function getOcr(){
+  if (ocrWorker) return ocrWorker;
+  if (!ocrLoading) ocrLoading = (async () => {
+    if (!window.Tesseract) await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "ocr/tesseract.min.js"; sc.onload = res; sc.onerror = () => rej(new Error("인식 엔진을 불러오지 못했습니다")); document.head.appendChild(sc); });
+    const base = new URL("ocr/", location.href).href;
+    ocrWorker = await Tesseract.createWorker(["kor", "eng"], 1, { workerPath: base + "worker.min.js", corePath: base + "core", langPath: base + "lang", gzip: true,
+      logger: m => ocrProgress && ocrProgress(m) });
+    return ocrWorker;
+  })().catch(e => { ocrLoading = null; throw e; });
+  return ocrLoading;
+}
+async function ocrBlob(blob){
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(blob); });
+  const long = Math.max(img.naturalWidth, img.naturalHeight), sc = long > 2000 ? 2000 / long : long < 900 ? 900 / long : 1;
+  const cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * sc); cv.height = Math.round(img.naturalHeight * sc);
+  const g = cv.getContext("2d"); g.filter = "grayscale(1) contrast(1.15)"; g.drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(img.src);
+  const w = await getOcr();
+  const r = await w.recognize(cv);
+  return r.data.text || "";
+}
+let editorPaste = null;
+document.addEventListener("paste", e => { if (editorPaste) editorPaste(e); });
+
 function openEditor(orig){
   const it = orig ? structuredClone(orig) : { type: tab, images: [] };
   let newPub = [];          // { jpeg, url }
   let removedPub = [];      // 기존 사진 id
   let newBack = null;       // { jpeg, url }
   let clearSecret = false;
+  const hits = new Set();
+  let ocrMsg = "", ocrRaw = "";
+  const H = k => hits.has(k) ? "hit" : "";
   const render = () => {
     const isAcc = it.type === "account";
     const s = openSheet(`
       <div class="sheet-head"><h2>${orig ? "수정" : "추가"}</h2><button class="icon-btn" data-x>✕</button></div>
       ${orig ? "" : `<div class="seg"><button data-type="account" class="${isAcc ? "on" : ""}">계좌</button><button data-type="card" class="${isAcc ? "" : "on"}">카드</button></div>`}
+      <div class="ocr-box">
+        <div class="ocr-btns">
+          <label class="btn">📷 찍어서 인식<input type="file" accept="image/*" capture="environment" class="hidden" data-ocr="pub"></label>
+          <label class="btn">🖼️ 사진 골라 인식<input type="file" accept="image/*" class="hidden" data-ocr="pub"></label>
+          <button class="btn" id="btnPasteClip">📋 캡처 붙여넣기</button>
+        </div>
+        <div class="ocr-status" id="ocrStatus">${esc(ocrMsg) || (isAcc ? "통장·앱 화면 캡처나 사진에서 은행, 계좌번호, 예금주를 읽어옵니다." : "카드 앞면 사진에서 카드사, 번호, 유효기간, 영문 이름을 읽어옵니다.")}</div>
+        ${ocrRaw ? `<details class="raw"><summary>인식된 글자 전체 보기</summary><pre>${esc(ocrRaw)}</pre></details>` : ""}
+      </div>
       <div class="field"><label>이름 (예: 급여통장, 생활비카드)</label><input id="fTitle" value="${esc(it.title)}"></div>
-      <div class="row"><div class="field"><label>${isAcc ? "은행" : "카드사"}</label><input id="fInst" value="${esc(it.institution)}" list="instList"></div>
-        <div class="field"><label>${isAcc ? "예금주" : "명의자"}</label><input id="fHolder" value="${esc(it.holder)}"></div></div>
+      <div class="row"><div class="field"><label>${isAcc ? "은행" : "카드사"}</label><input id="fInst" class="${H("institution")}" value="${esc(it.institution)}" list="instList"></div>
+        <div class="field"><label>${isAcc ? "예금주" : "명의자"}</label><input id="fHolder" class="${H("holder")}" value="${esc(it.holder)}"></div></div>
       <datalist id="instList">${(isAcc ? ["KB국민은행","신한은행","우리은행","하나은행","NH농협은행","IBK기업은행","카카오뱅크","토스뱅크","케이뱅크","SC제일은행","우체국","새마을금고","신협","수협은행","부산은행","대구은행"] : ["신한카드","삼성카드","KB국민카드","현대카드","롯데카드","우리카드","하나카드","NH농협카드","BC카드","IBK기업카드","카카오뱅크카드","토스뱅크카드"]).map(x => `<option value="${x}">`).join("")}</datalist>
-      <div class="field"><label>${isAcc ? "계좌번호" : "카드번호"}</label><input id="fNum" value="${esc(it.number)}" inputmode="numeric" autocomplete="off"></div>
-      ${isAcc ? "" : `<div class="field"><label>유효기간 (MM/YY)</label><input id="fExp" value="${esc(it.expiry)}" inputmode="numeric" placeholder="MM/YY" maxlength="5"></div>`}
+      <div class="field"><label>${isAcc ? "계좌번호" : "카드번호"}</label><input id="fNum" class="${H("number")}" value="${esc(it.number)}" inputmode="numeric" autocomplete="off"></div>
+      ${isAcc ? "" : `<div class="field"><label>유효기간 (MM/YY)</label><input id="fExp" class="${H("expiry")}" value="${esc(it.expiry)}" inputmode="numeric" placeholder="MM/YY" maxlength="5"></div>`}
       <div class="field"><label>메모 (용도, 연결 자동이체 등)</label><textarea id="fMemo">${esc(it.memo)}</textarea></div>
       <div class="field"><label>${isAcc ? "통장·앱 캡처 사진" : "카드 앞면 사진"} (1차 잠금)</label>
         <div class="thumbs" id="pubBox">
@@ -746,10 +831,10 @@ function openEditor(orig){
       ${isAcc ? "" : `
       <div class="secret-box">
         <b>CVC · 카드 뒷면 (2차 잠금)</b>
-        <div class="muted" style="margin-bottom:10px">${orig?.secret && !clearSecret ? "저장된 정보가 있습니다. 바꿀 때만 입력하세요." : "저장할 때 2차 비밀번호를 묻습니다."}</div>
-        <div class="field"><input id="fCvc" inputmode="numeric" maxlength="4" placeholder="${orig?.secret && !clearSecret ? "CVC 변경 시에만 입력" : "CVC (3~4자리)"}" autocomplete="off"></div>
+        <div class="muted" style="margin-bottom:10px">${orig?.secret && !clearSecret ? "저장된 정보가 있습니다. 바꿀 때만 입력하세요." : "저장할 때 2차 비밀번호를 묻습니다. 뒷면 사진을 넣으면 CVC를 읽어옵니다."}</div>
+        <div class="field"><input id="fCvc" class="${H("cvc")}" value="${esc(pendingCvc)}" inputmode="numeric" maxlength="4" placeholder="${orig?.secret && !clearSecret ? "CVC 변경 시에만 입력" : "CVC (3~4자리)"}" autocomplete="off"></div>
         <div class="thumbs">
-          ${newBack ? `<div class="thumb"><img src="${newBack.url}" alt=""><span class="x" data-rm-back>✕</span></div>` : `<label class="thumb" style="cursor:pointer">＋ 뒷면 사진<input type="file" accept="image/*" id="fBack" class="hidden"></label>`}
+          ${newBack ? `<div class="thumb"><img src="${newBack.url}" alt=""><span class="x" data-rm-back>✕</span></div>` : `<label class="thumb" style="cursor:pointer">📷 뒷면 찍기<input type="file" accept="image/*" capture="environment" class="hidden" data-ocr="back"></label><label class="thumb" style="cursor:pointer">＋ 뒷면 사진<input type="file" accept="image/*" class="hidden" data-ocr="back"></label>`}
         </div>
         ${orig?.secret && !clearSecret ? `<button class="btn danger" id="btnClearSec" style="margin-top:10px;padding:8px 12px">저장된 CVC·뒷면 사진 삭제</button>` : ""}
       </div>`}
@@ -763,7 +848,10 @@ function openEditor(orig){
       const n = e.target.closest("[data-rm-new]"); if (n){ e.preventDefault(); collect(); newPub.splice(Number(n.dataset.rmNew), 1); render(); }
     };
     s.querySelector("#fPub").onchange = async e => { collect(); for (const f of e.target.files){ const jpeg = await compressImage(f); const url = URL.createObjectURL(new Blob([jpeg], { type:"image/jpeg" })); blobUrls.push(url); newPub.push({ jpeg, url }); } render(); };
-    const fb = s.querySelector("#fBack"); if (fb) fb.onchange = async e => { collect(); const f = e.target.files[0]; if (!f) return; const jpeg = await compressImage(f); const url = URL.createObjectURL(new Blob([jpeg], { type:"image/jpeg" })); blobUrls.push(url); newBack = { jpeg, url }; render(); };
+    s.querySelectorAll("[data-ocr]").forEach(inp => inp.onchange = e => { const f = e.target.files[0]; if (f) handleImage(f, inp.dataset.ocr === "back"); });
+    s.querySelector("#btnPasteClip").onclick = pasteClip;
+    // 입력 칸을 고치면 노란 표시 해제
+    [["fInst","institution"],["fHolder","holder"],["fNum","number"],["fExp","expiry"],["fCvc","cvc"]].forEach(([id, k]) => { const el = s.querySelector("#" + id); if (el) el.addEventListener("input", () => { hits.delete(k); el.classList.remove("hit"); }); });
     const rb = s.querySelector("[data-rm-back]"); if (rb) rb.onclick = e => { e.preventDefault(); collect(); newBack = null; render(); };
     const cs = s.querySelector("#btnClearSec"); if (cs) cs.onclick = () => { collect(); clearSecret = true; render(); };
     const exp = s.querySelector("#fExp"); if (exp) exp.oninput = () => { let v = exp.value.replace(/\D/g, "").slice(0, 4); if (v.length > 2) v = v.slice(0, 2) + "/" + v.slice(2); exp.value = v; };
@@ -775,6 +863,72 @@ function openEditor(orig){
     it.title = g("fTitle"); it.institution = g("fInst"); it.holder = g("fHolder"); it.number = g("fNum"); it.memo = document.getElementById("fMemo")?.value ?? "";
     if (document.getElementById("fExp")) it.expiry = g("fExp");
     if (document.getElementById("fCvc")) pendingCvc = g("fCvc") || pendingCvc;
+  };
+  const setStatus = t => { ocrMsg = t; const el = document.getElementById("ocrStatus"); if (el) el.textContent = t; };
+  const applyParsed = (r, backOnly) => {
+    const got = [];
+    const names = { institution: it.type === "card" ? "카드사" : "은행", number: it.type === "card" ? "카드번호" : "계좌번호", holder: it.type === "card" ? "명의자" : "예금주", expiry: "유효기간", cvc: "CVC" };
+    for (const k of backOnly ? ["cvc"] : ["institution", "number", "holder", "expiry", "cvc"]){
+      if (!r[k]) continue;
+      if (k === "expiry" && it.type !== "card") continue;
+      if (k === "cvc"){ if (it.type !== "card") continue; pendingCvc = r.cvc; }
+      else it[k] = r[k];
+      if (k === "institution" && !it.title) it.title = r[k];
+      hits.add(k); got.push(names[k]);
+    }
+    return got;
+  };
+  const runOcr = async (blob, backOnly) => {
+    ocrProgress = m => {
+      if (m.status === "recognizing text") setStatus(`글자 인식 중… ${Math.round((m.progress || 0) * 100)}%`);
+      else if (/loading|initializ/.test(m.status)) setStatus("인식 엔진 준비 중… (처음 한 번은 약 15MB를 내려받습니다)");
+    };
+    try {
+      const text = await ocrBlob(blob);
+      ocrRaw = text.trim();
+      const got = applyParsed(parseFinance(text, it.type), backOnly);
+      ocrMsg = got.length ? `✅ ${got.join(", ")}을(를) 읽었습니다. 노란 칸을 확인하고 틀린 부분은 직접 고치세요.` : "읽어낸 정보가 없습니다. 더 밝고 반듯하게 찍거나 직접 입력하세요.";
+    } catch (e){ ocrMsg = "인식 실패: " + (e.message || e); }
+    ocrProgress = null;
+  };
+  const handleImage = async (blob, back) => {
+    collect();
+    setStatus("사진 처리 중…");
+    try {
+      const jpeg = await compressImage(blob);
+      const url = URL.createObjectURL(new Blob([jpeg], { type:"image/jpeg" })); blobUrls.push(url);
+      if (back && it.type === "card") newBack = { jpeg, url }; else newPub.push({ jpeg, url });
+      render(); collect();
+      await runOcr(blob, back && it.type === "card");
+    } catch (e){ ocrMsg = "사진을 읽지 못했습니다: " + (e.message || e); }
+    render();
+  };
+  const handleText = text => {
+    collect();
+    ocrRaw = text.trim();
+    const got = applyParsed(parseFinance(text, it.type), false);
+    ocrMsg = got.length ? `✅ 붙여넣은 글에서 ${got.join(", ")}을(를) 읽었습니다. 노란 칸을 확인하세요.` : "붙여넣은 글에서 읽어낸 정보가 없습니다.";
+    render();
+  };
+  const pasteClip = async () => {
+    if (!navigator.clipboard?.read){
+      if (navigator.clipboard?.readText){ try { const t = await navigator.clipboard.readText(); if (t) return handleText(t); } catch {} }
+      return setStatus("이 브라우저는 붙여넣기 버튼을 지원하지 않습니다. 사진 골라 인식을 이용하세요.");
+    }
+    try {
+      const items = await navigator.clipboard.read();
+      for (const ci of items){ const t = ci.types.find(x => x.startsWith("image/")); if (t) return handleImage(await ci.getType(t), false); }
+      for (const ci of items){ if (ci.types.includes("text/plain")) return handleText(await (await ci.getType("text/plain")).text()); }
+      setStatus("클립보드에 캡처나 글이 없습니다. 먼저 화면을 캡처하거나 복사하세요.");
+    } catch (e){ setStatus(e.name === "NotAllowedError" ? "붙여넣기가 허용되지 않았습니다. 다시 누르고 '붙여넣기'를 허용하세요." : "붙여넣기 실패: " + (e.message || e)); }
+  };
+  editorPaste = e => {
+    if (!document.getElementById("btnPasteClip")) return;
+    const items = [...(e.clipboardData?.items || [])];
+    const img = items.find(x => x.type.startsWith("image/"));
+    if (img){ e.preventDefault(); handleImage(img.getAsFile(), false); return; }
+    const tag = (e.target.tagName || "").toLowerCase();
+    if (tag !== "input" && tag !== "textarea"){ const t = e.clipboardData?.getData("text/plain"); if (t){ e.preventDefault(); handleText(t); } }
   };
   const save = async () => {
     collect();
