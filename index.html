@@ -727,6 +727,7 @@ function confirmDelete(it){
 
 /* ============================ 등록·수정 ============================ */
 // ===== 인식 결과 해석기 (앱과 동일 코드) =====
+// ===== 인식 결과 해석기 (앱과 동일 코드) =====
 const BANKS = [["KB국민은행",["국민은행","KB국민","국민"]],["신한은행",["신한은행"]],["우리은행",["우리은행"]],["하나은행",["하나은행","KEB하나"]],["NH농협은행",["농협은행","NH농협","농협"]],["IBK기업은행",["기업은행","IBK"]],["카카오뱅크",["카카오뱅크","kakaobank"]],["토스뱅크",["토스뱅크","toss"]],["케이뱅크",["케이뱅크","K뱅크","kbank"]],["SC제일은행",["SC제일","제일은행"]],["우체국",["우체국"]],["새마을금고",["새마을"]],["신협",["신협"]],["수협은행",["수협"]],["부산은행",["부산은행","BNK부산"]],["대구은행",["대구은행","iM뱅크","DGB"]],["광주은행",["광주은행"]],["전북은행",["전북은행"]],["경남은행",["경남은행"]],["제주은행",["제주은행"]],["씨티은행",["씨티","citi"]]];
 const CARDS = [["신한카드",["신한카드","신한"]],["삼성카드",["삼성카드","삼성","SAMSUNG"]],["KB국민카드",["국민카드","KB국민","국민"]],["현대카드",["현대카드","현대","HYUNDAI"]],["롯데카드",["롯데카드","롯데","LOTTE"]],["우리카드",["우리카드","우리"]],["하나카드",["하나카드","하나"]],["NH농협카드",["농협카드","NH농협","농협"]],["BC카드",["BC카드","비씨","BC"]],["IBK기업카드",["기업카드","IBK"]],["카카오뱅크카드",["카카오뱅크","kakaobank"]],["토스뱅크카드",["토스뱅크","toss"]]];
 function luhn(d){ let s=0,alt=false; for(let i=d.length-1;i>=0;i--){ let n=+d[i]; if(alt){ n*=2; if(n>9) n-=9; } s+=n; alt=!alt; } return s%10===0; }
@@ -753,11 +754,35 @@ function parseFinance(raw, type){
     for (const x of m){ const d = x.replace(/\D/g,""); if (d.length<10||d.length>16) continue; if (/^01[016789]/.test(d) && d.length<=11) continue; if (/^(15|16|18)\d{2}-?\d{4}$/.test(x)) continue; accCands.push(x); }
   }
   if (type === "card"){
-    const best = cardCands.find(luhn) || cardCands[0];
-    if (best) out.number = best.length===16 ? best.replace(/(\d{4})(?=\d)/g,"$1 ").trim() : best.replace(/^(\d{4})(\d{6})(\d{5})$/,"$1 $2 $3");
-    const ex = text.match(/(?:^|[^\d])(0[1-9]|1[0-2])\s*[\/.]\s*(\d{2})(?!\d)/m); if (ex) out.expiry = ex[1]+"/"+ex[2];
-    const cv = flat.match(/(?:cvc|cvv|cvc2|보안코드)[:\s]*?(\d{3,4})(?!\d)/i); if (cv) out.cvc = cv[1];
-    const nm = text.match(/^\s*([A-Z]{2,}(?:\s+[A-Z]{2,}){1,2})\s*$/m); if (nm && !/VALID|THRU|GOOD|MONTH|YEAR|CARD|VISA|MASTER/.test(nm[1])) out.holder = nm[1];
+    // 줄이 나뉜 번호(세로형 카드)도 잡도록 숫자 덩어리를 순서대로 이어 붙여 15·16자리 후보를 만든다
+    const toks = (text.match(/\d+/g) || []);
+    for (let i = 0; i < toks.length; i++){
+      let acc = "";
+      for (let j = i; j < toks.length && acc.length < 16; j++){
+        acc += toks[j];
+        if ((acc.length === 16 || acc.length === 15) && !cardCands.includes(acc)) cardCands.push(acc);
+      }
+    }
+    const valid = cardCands.filter(luhn);
+    const best = valid.find(d => d.length === 16) || valid[0] || cardCands.find(d => d.length === 16) || cardCands[0];
+    if (best){ out.number = best.length === 16 ? best.replace(/(\d{4})(?=\d)/g, "$1 ").trim() : best.replace(/^(\d{4})(\d{6})(\d{5})$/, "$1 $2 $3"); out.numberValid = luhn(best); }
+    const exm = [...text.matchAll(/(?:^|[^\d])(0[1-9]|1[0-2])\s*[\/.]\s*(\d{2})(?!\d)/gm)].filter(m => +m[2] >= 20 && +m[2] <= 45);
+    if (exm.length){ const ex = exm[exm.length - 1]; out.expiry = ex[1] + "/" + ex[2]; }
+    const cv = flat.match(/(?:cvc2?|cvv2?|cid|보안코드)[:\-]*?(\d{3,4})(?!\d)/i);
+    if (cv) out.cvc = cv[1];
+    else {
+      // 유효기간과 같은 줄 끝의 3자리 숫자 (라벨이 따로 떨어져 인쇄된 카드)
+      for (const l of lines){
+        const m = l.match(/(?:0[1-9]|1[0-2])\s*[\/.]\s*\d{2}\D+?(\d{3,5})\s*$/);
+        if (m && (m[1].length === 3 || /^0{1,2}\d{3}$/.test(m[1]))){ out.cvc = m[1].slice(-3); break; }
+      }
+      // 유효기간 바로 다음 줄이 3자리 숫자 하나뿐이면 CVC로 본다
+      if (!out.cvc){
+        const idx = lines.findIndex(l => /^(?:0[1-9]|1[0-2])\s*[\/.]\s*\d{2}$/.test(l));
+        if (idx >= 0 && lines[idx + 1] && /^\d{3}$/.test(lines[idx + 1])) out.cvc = lines[idx + 1];
+      }
+    }
+    const nm = text.match(/^\s*([A-Z]{2,}(?:\s+[A-Z]{2,}){1,2})\s*$/m); if (nm && !/VALID|THRU|GOOD|MONTH|YEAR|CARD|VISA|MASTER|DEBIT|CREDIT/.test(nm[1])) out.holder = nm[1];
   } else {
     if (accCands.length) out.number = accCands[0];
     else if (cardCands.length) out.number = cardCands[0];
@@ -765,7 +790,6 @@ function parseFinance(raw, type){
   }
   return out;
 }
-
 /* ============================ 글자 인식 (기기 안에서만, 외부 전송 없음) ============================
    인식 엔진(tesseract.js)과 한국어·영어 학습 데이터를 이 저장소에서 직접 내려받아 실행한다. */
 let ocrWorker = null, ocrLoading = null, ocrProgress = null;
@@ -780,14 +804,61 @@ async function getOcr(){
   })().catch(e => { ocrLoading = null; throw e; });
   return ocrLoading;
 }
-async function ocrBlob(blob){
+function prepCanvas(img, rot, mode){
+  const long = Math.max(img.naturalWidth, img.naturalHeight), sc = long > 2000 ? 2000 / long : (long < 1000 || mode !== "raw") && long < 1400 ? 1400 / long : 1;
+  const w = Math.round(img.naturalWidth * sc), h = Math.round(img.naturalHeight * sc);
+  const cv = document.createElement("canvas");
+  const swap = rot === 90 || rot === 270; cv.width = swap ? h : w; cv.height = swap ? w : h;
+  const g = cv.getContext("2d", { willReadFrequently: true });
+  g.translate(cv.width / 2, cv.height / 2); g.rotate(rot * Math.PI / 180); if (mode !== "raw") g.filter = "grayscale(1) contrast(1.2)";
+  g.drawImage(img, -w / 2, -h / 2, w, h); g.setTransform(1, 0, 0, 1, 0, 0);
+  if (mode === "bin"){
+    const d = g.getImageData(0, 0, cv.width, cv.height), p = d.data, hist = new Array(256).fill(0), n = p.length / 4;
+    for (let i = 0; i < p.length; i += 4) hist[p[i]]++;
+    let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+    let sB = 0, wB = 0, best = 0, th = 128;
+    for (let t = 0; t < 256; t++){ wB += hist[t]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += t * hist[t];
+      const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best){ best = v; th = t; } }
+    let dark = 0; for (let i = 0; i < p.length; i += 4) if (p[i] <= th) dark++;
+    const inv = dark > n / 2; // 글자가 밝은 경우(어두운 카드) 뒤집어서 검은 글자로
+    for (let i = 0; i < p.length; i += 4){ let v = p[i] > th ? 255 : 0; if (inv) v = 255 - v; p[i] = p[i + 1] = p[i + 2] = v; }
+    g.putImageData(d, 0, 0);
+  }
+  return cv;
+}
+function mergeParsed(list){
+  const out = {};
+  const nums = list.filter(r => r.number);
+  const v = nums.find(r => r.numberValid) || nums[0];
+  if (v){ out.number = v.number; out.numberValid = !!v.numberValid; }
+  // 올바른 카드번호를 읽은 회차의 값을 먼저 쓰고, 없는 항목만 다른 회차에서 채운다
+  for (const k of ["institution", "holder", "expiry", "cvc"]){ const r = (v && v[k]) ? v : list.find(x => x[k]); if (r) out[k] = r[k]; }
+  return out;
+}
+async function ocrSmart(blob, type, onPass){
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(blob); });
-  const long = Math.max(img.naturalWidth, img.naturalHeight), sc = long > 2000 ? 2000 / long : long < 900 ? 900 / long : 1;
-  const cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * sc); cv.height = Math.round(img.naturalHeight * sc);
-  const g = cv.getContext("2d"); g.filter = "grayscale(1) contrast(1.15)"; g.drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(img.src);
   const w = await getOcr();
-  const r = await w.recognize(cv);
-  return r.data.text || "";
+  // [회전, 전처리, 숫자만, 배치모드]  6=한 덩어리 글, 3=자동 배치, 11=흩어진 글자
+  const plan = type === "card"
+    ? [[0,"raw",0,"6"],[0,"bin",0,"11"],[90,"gray",0,"11"],[270,"gray",0,"11"],[0,"bin",1,"11"],[90,"bin",1,"11"],[270,"bin",1,"11"]]
+    : [[0,"raw",0,"6"],[0,"bin",0,"6"],[0,"gray",0,"3"]];
+  const texts = [], parsed = [];
+  try {
+    for (let i = 0; i < plan.length; i++){
+      const [rot, mode, digits, psm] = plan[i];
+      onPass && onPass(i + 1, plan.length);
+      await w.setParameters({ tessedit_char_whitelist: digits ? "0123456789/ " : "", tessedit_pageseg_mode: psm });
+      const r = await w.recognize(prepCanvas(img, rot, mode));
+      const t = (r.data.text || "").trim(); texts.push(t);
+      parsed.push(parseFinance(t, type));
+      const m = mergeParsed(parsed);
+      if (type === "card" ? (m.numberValid && m.expiry && (m.cvc || i >= 2)) : (m.number && m.holder && m.institution)) break;
+    }
+  } finally {
+    URL.revokeObjectURL(img.src);
+    await w.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "6" }).catch(() => {});
+  }
+  return { text: texts.filter(Boolean).join("\n— — —\n"), parsed: mergeParsed(parsed), passes: texts.length };
 }
 let editorPaste = null;
 document.addEventListener("paste", e => { if (editorPaste) editorPaste(e); });
@@ -812,7 +883,7 @@ function openEditor(orig){
           <label class="btn">🖼️ 사진 골라 인식<input type="file" accept="image/*" class="hidden" data-ocr="pub"></label>
           <button class="btn" id="btnPasteClip">📋 캡처 붙여넣기</button>
         </div>
-        <div class="ocr-status" id="ocrStatus">${esc(ocrMsg) || (isAcc ? "통장·앱 화면 캡처나 사진에서 은행, 계좌번호, 예금주를 읽어옵니다." : "카드 앞면 사진에서 카드사, 번호, 유효기간, 영문 이름을 읽어옵니다.")}</div>
+        <div class="ocr-status" id="ocrStatus">${esc(ocrMsg) || (isAcc ? "통장·앱 화면 캡처나 사진에서 은행, 계좌번호, 예금주를 읽어옵니다." : "카드 사진에서 카드사, 번호, 유효기간, CVC를 읽어옵니다. 번호가 뒷면에 있는 카드는 아래 '뒷면 찍기'를 쓰세요.")}</div>
         ${ocrRaw ? `<details class="raw"><summary>인식된 글자 전체 보기</summary><pre>${esc(ocrRaw)}</pre></details>` : ""}
       </div>
       <div class="field"><label>이름 (예: 급여통장, 생활비카드)</label><input id="fTitle" value="${esc(it.title)}"></div>
@@ -831,7 +902,7 @@ function openEditor(orig){
       ${isAcc ? "" : `
       <div class="secret-box">
         <b>CVC · 카드 뒷면 (2차 잠금)</b>
-        <div class="muted" style="margin-bottom:10px">${orig?.secret && !clearSecret ? "저장된 정보가 있습니다. 바꿀 때만 입력하세요." : "저장할 때 2차 비밀번호를 묻습니다. 뒷면 사진을 넣으면 CVC를 읽어옵니다."}</div>
+        <div class="muted" style="margin-bottom:10px">${orig?.secret && !clearSecret ? "저장된 정보가 있습니다. 바꿀 때만 입력하세요." : "저장할 때 2차 비밀번호를 묻습니다. 뒷면을 찍으면 카드번호·유효기간·CVC를 함께 읽어옵니다."}</div>
         <div class="field"><input id="fCvc" class="${H("cvc")}" value="${esc(pendingCvc)}" inputmode="numeric" maxlength="4" placeholder="${orig?.secret && !clearSecret ? "CVC 변경 시에만 입력" : "CVC (3~4자리)"}" autocomplete="off"></div>
         <div class="thumbs">
           ${newBack ? `<div class="thumb"><img src="${newBack.url}" alt=""><span class="x" data-rm-back>✕</span></div>` : `<label class="thumb" style="cursor:pointer">📷 뒷면 찍기<input type="file" accept="image/*" capture="environment" class="hidden" data-ocr="back"></label><label class="thumb" style="cursor:pointer">＋ 뒷면 사진<input type="file" accept="image/*" class="hidden" data-ocr="back"></label>`}
@@ -884,10 +955,11 @@ function openEditor(orig){
       else if (/loading|initializ/.test(m.status)) setStatus("인식 엔진 준비 중… (처음 한 번은 약 15MB를 내려받습니다)");
     };
     try {
-      const text = await ocrBlob(blob);
-      ocrRaw = text.trim();
-      const got = applyParsed(parseFinance(text, it.type), backOnly);
-      ocrMsg = got.length ? `✅ ${got.join(", ")}을(를) 읽었습니다. 노란 칸을 확인하고 틀린 부분은 직접 고치세요.` : "읽어낸 정보가 없습니다. 더 밝고 반듯하게 찍거나 직접 입력하세요.";
+      const res = await ocrSmart(blob, it.type, (i, n) => { if (i > 1) setStatus(`더 정확히 읽기 위해 다른 방식으로 다시 보는 중… (${i}/${n})`); });
+      ocrRaw = res.text.trim();
+      const got = applyParsed(res.parsed, backOnly);
+      const warn = it.type === "card" && res.parsed.number && !res.parsed.numberValid ? " ⚠️ 카드번호 검증이 맞지 않아 한두 자리가 틀렸을 수 있습니다." : "";
+      ocrMsg = got.length ? `✅ ${got.join(", ")}을(를) 읽었습니다. 노란 칸을 확인하고 틀린 부분은 직접 고치세요.${warn}` : "읽어낸 정보가 없습니다. 그늘에서 카드를 화면에 꽉 차게, 반듯하게 찍어 보세요.";
     } catch (e){ ocrMsg = "인식 실패: " + (e.message || e); }
     ocrProgress = null;
   };
@@ -899,7 +971,7 @@ function openEditor(orig){
       const url = URL.createObjectURL(new Blob([jpeg], { type:"image/jpeg" })); blobUrls.push(url);
       if (back && it.type === "card") newBack = { jpeg, url }; else newPub.push({ jpeg, url });
       render(); collect();
-      await runOcr(blob, back && it.type === "card");
+      await runOcr(blob, false);
     } catch (e){ ocrMsg = "사진을 읽지 못했습니다: " + (e.message || e); }
     render();
   };
