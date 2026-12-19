@@ -110,6 +110,7 @@ h2{font-size:17px;margin:0 0 12px}
     <p class="muted">허용된 구글 계정으로만 들어갈 수 있습니다.</p>
     <div class="err" id="loginErr"></div>
     <button class="btn primary block" id="btnGoogle">Google 계정으로 로그인</button>
+    <button class="btn block installBtn" style="margin-top:8px">📲 홈 화면에 바로가기 추가</button>
   </div>
 </section>
 
@@ -191,6 +192,29 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getDatabase, ref, get, set, update }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/* ============================ 홈 화면 바로가기 ============================ */
+let installEvt = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; });
+const isStandalone = () => matchMedia("(display-mode: standalone), (display-mode: minimal-ui)").matches || navigator.standalone;
+async function doInstall(){
+  if (isStandalone()) return toast("이미 홈 화면 바로가기로 실행 중입니다");
+  if (installEvt){ installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome === "accepted") toast("홈 화면에 추가했습니다"); return; }
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(navigator.userAgent);
+  const steps = ios
+    ? `<ol><li><b>Safari</b>로 이 주소를 엽니다 (다른 앱 안의 브라우저면 Safari로 열기).</li><li>아래쪽 <b>공유</b> 버튼(네모에 화살표)을 누릅니다.</li><li><b>홈 화면에 추가</b>를 누르고 <b>추가</b>를 누릅니다.</li></ol>`
+    : android
+    ? `<ol><li><b>Chrome</b>으로 이 주소를 엽니다.</li><li>오른쪽 위 <b>⋮</b> 메뉴를 누릅니다.</li><li><b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누릅니다.</li></ol>`
+    : `<ol><li>Chrome·Edge 주소창 오른쪽의 <b>설치</b> 아이콘을 누르거나,</li><li><b>⋮ 메뉴 → 저장 및 공유 → 바로가기 만들기</b>(또는 앱 설치)를 누릅니다.</li></ol>`;
+  const wrap = document.createElement("div"); wrap.className = "sheet-bg"; wrap.style.zIndex = 55;
+  wrap.innerHTML = `<div class="sheet" style="max-width:440px"><div class="sheet-head"><h2>홈 화면에 바로가기 추가</h2><button class="icon-btn" data-x>✕</button></div>
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:8px"><img src="icon-192.png" alt="" style="width:56px;height:56px;border-radius:14px"><b>금융정보금고</b></div>${steps}</div>`;
+  document.body.appendChild(wrap);
+  wrap.onclick = e => { if (e.target === wrap || e.target.closest("[data-x]")) wrap.remove(); };
+}
+document.addEventListener("click", e => { if (e.target.closest(".installBtn")) doInstall(); });
+if (isStandalone()) document.querySelectorAll(".installBtn").forEach(b => b.classList.add("hidden"));
 
 /* ============================ 공통 유틸 ============================ */
 const $ = id => document.getElementById(id);
@@ -796,6 +820,7 @@ function openEditor(orig){
 function openSettings(){
   const s = openSheet(`
     <div class="sheet-head"><h2>설정</h2><button class="icon-btn" data-x>✕</button></div>
+    <div class="set-row"><div><b>홈 화면 바로가기</b><div class="muted">아이콘을 눌러 바로 열 수 있습니다</div></div><button class="btn installBtn">추가</button></div>
     <div class="set-row"><div><b>자동 잠금</b><div class="muted">조작이 없으면 잠급니다</div></div>
       <select id="selLock">${[1,3,5,10].map(m => `<option value="${m}" ${m === autoLockMin ? "selected" : ""}>${m}분</option>`).join("")}</select></div>
     <div class="set-row"><div><b>지문으로 열기</b><div class="muted">${usableCreds().length ? "이 기기 등록됨" : "이 기기에 등록하면 비밀번호 대신 지문으로 엽니다"}</div></div>
