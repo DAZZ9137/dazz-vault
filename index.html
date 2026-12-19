@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0f1115">
+<title>DAZZ 금고</title>
+<style>
+:root{
+  --bg:#f4f5f7;--panel:#ffffff;--panel2:#f0f2f5;--text:#15181d;--muted:#667085;--line:#e3e6ea;
+  --accent:#2f6bff;--accent-soft:rgba(47,107,255,.10);--danger:#d92d20;--ok:#12b76a;--warn:#f79009;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 16px rgba(16,24,40,.06);
+}
+[data-theme="dark"]{
+  --bg:#0f1115;--panel:#171a21;--panel2:#1f232c;--text:#eef0f4;--muted:#98a2b3;--line:#2a2f3a;
+  --accent:#5b8cff;--accent-soft:rgba(91,140,255,.14);--danger:#f97066;--ok:#32d583;--warn:#fdb022;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px;line-height:1.5}
+body{min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,textarea,select{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+textarea{min-height:72px;resize:vertical}
+.hidden{display:none!important}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+.top{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:8px;padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:10px}
+.brand{font-weight:700;font-size:17px;flex:1;display:flex;align-items:center;gap:8px}
+.icon-btn{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);font-size:17px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 16px;border-radius:12px;font-weight:600;background:var(--panel2);border:1px solid var(--line)}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.danger{color:var(--danger)}
+.btn.block{width:100%}
+.btn:disabled{opacity:.55;cursor:default}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:18px}
+.center{min-height:calc(100vh - 40px);display:flex;align-items:center;justify-content:center;padding:20px}
+.center .card{width:100%;max-width:400px}
+h1{font-size:21px;margin:0 0 6px}
+h2{font-size:17px;margin:0 0 12px}
+.muted{color:var(--muted);font-size:13px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.err{color:var(--danger);font-size:13px;min-height:18px;margin:6px 0}
+.lockicon{font-size:38px;margin-bottom:8px}
+.tabs{display:flex;gap:6px;background:var(--panel2);padding:4px;border-radius:12px;margin-bottom:12px}
+.tabs button{flex:1;padding:9px;border-radius:9px;font-weight:600;color:var(--muted)}
+.tabs button.on{background:var(--panel);color:var(--text);box-shadow:var(--shadow)}
+.search{margin-bottom:12px}
+.group-title{font-size:12px;color:var(--muted);font-weight:700;margin:16px 4px 6px;letter-spacing:.02em}
+.item{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 12px 12px 14px;margin-bottom:8px}
+.item .main{flex:1;min-width:0;cursor:pointer}
+.item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .s{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.copy-chip{padding:8px 12px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:13px;white-space:nowrap}
+.badge{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--panel2);color:var(--muted);margin-left:6px;font-weight:600}
+.empty{text-align:center;color:var(--muted);padding:40px 10px}
+.fab{position:fixed;right:max(18px,calc(50% - 342px));bottom:calc(22px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:18px;background:var(--accent);color:#fff;font-size:28px;box-shadow:0 8px 24px rgba(47,107,255,.35);z-index:20}
+.kv{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.kv:last-child{border-bottom:none}
+.kv .k{width:78px;flex:none;color:var(--muted);font-size:13px}
+.kv .v{flex:1;min-width:0;word-break:break-all;font-weight:500}
+.kv .v.mono{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.mini{padding:6px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:12px;font-weight:600;white-space:nowrap}
+.secret-box{margin-top:14px;padding:14px;border-radius:12px;background:var(--panel2);border:1px dashed var(--line)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumb{width:96px;height:64px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);overflow:hidden;position:relative;cursor:pointer}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb .x{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;display:grid;place-items:center}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--panel);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:760px){.sheet-bg{align-items:center}.sheet{border-radius:20px;max-height:86vh}}
+.sheet-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.sheet-head h2{flex:1;margin:0}
+.seg{display:flex;gap:6px;margin-bottom:12px}
+.seg button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-weight:600;color:var(--muted)}
+.seg button.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.viewer{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.viewer img{max-width:100%;max-height:100%;border-radius:8px}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:80;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:90vw;text-align:center}
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.set-row:last-child{border-bottom:none}
+.set-row select{width:auto}
+.pw-strength{height:4px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}
+.pw-strength i{display:block;height:100%;width:0;background:var(--danger);transition:.2s}
+.who{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<!-- 1. 로그인 -->
+<section id="vLogin" class="center hidden">
+  <div class="card">
+    <div class="lockicon">🔐</div>
+    <h1>DAZZ 금고</h1>
+    <p class="muted">허용된 구글 계정으로만 들어갈 수 있습니다.</p>
+    <div class="err" id="loginErr"></div>
+    <button class="btn primary block" id="btnGoogle">Google 계정으로 로그인</button>
+  </div>
+</section>
+
+<!-- 2. 최초 설정 -->
+<section id="vSetup" class="center hidden">
+  <div class="card">
+    <div class="lockicon">🛡️</div>
+    <h1>금고 만들기</h1>
+    <p class="muted">비밀번호 2개를 정합니다. 잊어버리면 누구도 데이터를 복구할 수 없으니 종이에 따로 적어 두세요.</p>
+    <div class="field" style="margin-top:14px"><label>마스터 비밀번호 (금고 열기, 12자 이상)</label>
+      <input type="password" id="sp1" autocomplete="new-password"><div class="pw-strength"><i id="sp1bar"></i></div></div>
+    <div class="field"><label>마스터 비밀번호 확인</label><input type="password" id="sp1c" autocomplete="new-password"></div>
+    <div class="field"><label>2차 비밀번호 (CVC·카드 뒷면 열기, 마스터와 다르게)</label>
+      <input type="password" id="sp2" autocomplete="new-password"><div class="pw-strength"><i id="sp2bar"></i></div></div>
+    <div class="field"><label>2차 비밀번호 확인</label><input type="password" id="sp2c" autocomplete="new-password"></div>
+    <div class="err" id="setupErr"></div>
+    <button class="btn primary block" id="btnSetup">금고 만들기</button>
+    <p class="who" id="setupWho" style="margin-top:10px"></p>
+  </div>
+</section>
+
+<!-- 3. 잠금 해제 -->
+<section id="vUnlock" class="center hidden">
+  <div class="card">
+    <div class="lockicon">🔒</div>
+    <h1>금고 잠김</h1>
+    <p class="muted" id="unlockWho"></p>
+    <form id="unlockForm" autocomplete="off" style="margin-top:12px">
+      <input type="text" autocomplete="username" id="unlockUser" class="hidden" readonly>
+      <div class="field"><input type="password" id="up" placeholder="마스터 비밀번호" autocomplete="current-password"></div>
+      <div class="err" id="unlockErr"></div>
+      <button class="btn primary block" id="btnUnlock" type="submit">열기</button>
+    </form>
+    <button class="btn block" id="btnLogout" style="margin-top:8px">다른 계정으로 로그인</button>
+  </div>
+</section>
+
+<!-- 4. 메인 -->
+<section id="vMain" class="hidden">
+  <header class="top"><div class="wrap">
+    <div class="brand">🔐 DAZZ 금고</div>
+    <button class="icon-btn" id="btnTheme" title="화면 모드">🌙</button>
+    <button class="icon-btn" id="btnSettings" title="설정">⚙️</button>
+    <button class="icon-btn" id="btnLock" title="잠그기">🔒</button>
+  </div></header>
+  <main class="wrap">
+    <div class="tabs" id="tabs">
+      <button data-t="account" class="on">계좌</button>
+      <button data-t="card">카드</button>
+    </div>
+    <input class="search" id="q" placeholder="검색 (이름, 은행·카드사, 메모)">
+    <div id="list"></div>
+  </main>
+  <button class="fab" id="btnAdd" title="추가">＋</button>
+</section>
+
+<div id="sheetRoot"></div>
+<div id="toastRoot"></div>
+
+<script type="module">
+/* =====================================================================
+   Firebase 설정값 — 공개되어도 안전한 값입니다. 보호는 보안 규칙과 암호화가 담당합니다.
+   ===================================================================== */
+const firebaseConfig = {
+  apiKey: "REPLACE_ME",
+  authDomain: "REPLACE_ME",
+  projectId: "REPLACE_ME",
+  storageBucket: "REPLACE_ME",
+  messagingSenderId: "REPLACE_ME",
+  appId: "REPLACE_ME"
+};
+const ALLOWED = ["lonelyms9137@gmail.com", "lovingj2@gmail.com"];
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, doc, getDoc, setDoc, getDocs, deleteDoc, collection, writeBatch, Bytes, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ============================ 공통 유틸 ============================ */
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+const ITER = 600000;
+const rand = n => crypto.getRandomValues(new Uint8Array(n));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const b64 = u8 => { let s=""; for (let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const toBytes = u8 => Bytes.fromUint8Array(u8);
+const fromBytes = b => b.toUint8Array();
+const newId = () => Array.from(rand(12), x => x.toString(16).padStart(2,"0")).join("");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function toast(msg){
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  $("toastRoot").replaceChildren(t); setTimeout(() => t.remove(), 1800);
+}
+
+/* ============================ 테마 ============================ */
+function applyTheme(t){ document.documentElement.dataset.theme = t; $("btnTheme").textContent = t === "dark" ? "☀️" : "🌙";
+  document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#0f1115" : "#f4f5f7"; }
+let theme = localStorage.getItem("vault.theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+applyTheme(theme);
+$("btnTheme").onclick = () => { theme = theme === "dark" ? "light" : "dark"; localStorage.setItem("vault.theme", theme); applyTheme(theme); };
+
+/* ============================ 암호화 모듈 ============================
+   - 키 유도: PBKDF2-SHA256 600,000회 → AES-256-GCM 키(KEK)
+   - 봉투 구조: 무작위 데이터 키(DEK)를 KEK로 감싸서 저장
+   - 1차(DEK): 모든 항목·사진 / 2차(DEK2): CVC·카드 뒷면 사진
+   ==================================================================== */
+const C = {
+  async kek(password, salt, iter = ITER){
+    const base = await crypto.subtle.importKey("raw", enc.encode(password.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name:"PBKDF2", hash:"SHA-256", salt, iterations: iter }, base,
+      { name:"AES-GCM", length:256 }, false, ["wrapKey","unwrapKey"]);
+  },
+  newDek(){ return crypto.subtle.generateKey({ name:"AES-GCM", length:256 }, true, ["encrypt","decrypt"]); },
+  async wrap(dek, kek){ const iv = rand(12); const w = await crypto.subtle.wrapKey("raw", dek, kek, { name:"AES-GCM", iv }); return { iv, w:new Uint8Array(w) }; },
+  unwrap(w, iv, kek, extractable = false){
+    return crypto.subtle.unwrapKey("raw", w, kek, { name:"AES-GCM", iv }, { name:"AES-GCM", length:256 }, extractable, ["encrypt","decrypt"]);
+  },
+  async seal(key, u8){ const iv = rand(12); const ct = await crypto.subtle.encrypt({ name:"AES-GCM", iv }, key, u8); return { iv, ct:new Uint8Array(ct) }; },
+  async open(key, iv, ct){ return new Uint8Array(await crypto.subtle.decrypt({ name:"AES-GCM", iv }, key, ct)); },
+  async sealJSON(key, obj){ return C.seal(key, enc.encode(JSON.stringify(obj))); },
+  async openJSON(key, iv, ct){ return JSON.parse(dec.decode(await C.open(key, iv, ct))); }
+};
+
+/* ============================ Firebase ============================ */
+const configured = !Object.values(firebaseConfig).includes("REPLACE_ME");
+let app, auth, db;
+if (configured){
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db = initializeFirestore(app, {});
+}
+let user = null;
+const P = {
+  meta: () => doc(db, "vault", user.uid, "meta", "keys"),
+  item: id => doc(db, "vault", user.uid, "items", id),
+  items: () => collection(db, "vault", user.uid, "items"),
+  blob: id => doc(db, "vault", user.uid, "blobs", id),
+  blobs: () => collection(db, "vault", user.uid, "blobs"),
+};
+
+/* ============================ 상태 ============================ */
+let meta = null;      // 저장된 키 정보(암호문)
+let DEK = null;       // 1차 데이터 키 (메모리에만)
+let DEK2 = null;      // 2차 데이터 키 (열람 순간에만)
+let dek2Timer = null;
+let items = [];       // 복호화된 항목 (메모리에만)
+let tab = "account";
+let blobUrls = [];
+let autoLockMin = Number(localStorage.getItem("vault.autolock") || 3);
+
+function show(view){
+  for (const v of ["vLogin","vSetup","vUnlock","vMain"]) $(v).classList.toggle("hidden", v !== view);
+}
+
+/* ============================ 잠금 ============================ */
+function lock(reason){
+  DEK = null; clearDek2(); items = [];
+  closeSheet(); closeViewer();
+  blobUrls.forEach(u => URL.revokeObjectURL(u)); blobUrls = [];
+  $("list").replaceChildren(); $("up").value = "";
+  if (user && meta){ show("vUnlock"); setTimeout(() => $("up").focus(), 50); }
+  if (reason) toast(reason);
+}
+function clearDek2(){ DEK2 = null; clearTimeout(dek2Timer); dek2Timer = null; }
+
+// 무조작 자동 잠금
+let lastAct = Date.now();
+["pointerdown","keydown","scroll","touchstart"].forEach(e => addEventListener(e, () => { lastAct = Date.now(); }, { passive:true }));
+setInterval(() => { if (DEK && Date.now() - lastAct > autoLockMin * 60000) lock("자동으로 잠겼습니다"); }, 5000);
+// 다른 앱·탭으로 60초 넘게 나가 있으면 복귀 시 잠금 (복사→은행앱 붙여넣기 왕복은 허용)
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden){ hiddenAt = Date.now(); clearDek2(); }
+  else if (DEK && hiddenAt && Date.now() - hiddenAt > 60000){ lock("자리를 비워 잠겼습니다"); }
+});
+
+// 실패 횟수 제한 (기기별)
+function failState(k){ try { return JSON.parse(localStorage.getItem("vault.fail."+k)) || { n:0, until:0 }; } catch { return { n:0, until:0 }; } }
+function failWait(k){ const s = failState(k); return Math.max(0, s.until - Date.now()); }
+function failHit(k){ const s = failState(k); s.n++; if (s.n >= 5) s.until = Date.now() + Math.min(30000 * 2 ** (s.n - 5), 30 * 60000);
+  localStorage.setItem("vault.fail."+k, JSON.stringify(s)); }
+function failReset(k){ localStorage.removeItem("vault.fail."+k); }
+
+/* ============================ 로그인 흐름 ============================ */
+if (!configured){
+  show("vLogin"); $("btnGoogle").disabled = true;
+  $("loginErr").textContent = "Firebase 설정값이 아직 들어가지 않았습니다.";
+} else {
+  onAuthStateChanged(auth, async u => {
+    user = u; meta = null; lock();
+    if (!u){ show("vLogin"); return; }
+    if (!ALLOWED.includes((u.email || "").toLowerCase())){
+      $("loginErr").textContent = `${u.email} 계정은 허용되지 않았습니다.`;
+      await signOut(auth); return;
+    }
+    try {
+      const snap = await getDoc(P.meta());
+      if (snap.exists()){ meta = snap.data(); $("unlockWho").textContent = u.email; $("unlockUser").value = u.email; show("vUnlock"); setTimeout(() => $("up").focus(), 50); }
+      else { $("setupWho").textContent = `계정: ${u.email}`; show("vSetup"); }
+    } catch (e){
+      show("vLogin"); $("loginErr").textContent = "데이터베이스 접근이 거부되었습니다. 보안 규칙을 확인하세요.";
+    }
+  });
+}
+$("btnGoogle").onclick = async () => {
+  $("loginErr").textContent = "";
+  try { const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt:"select_account" }); await signInWithPopup(auth, p); }
+  catch (e){ if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") $("loginErr").textContent = "로그인 실패: " + (e.code || e.message); }
+};
+$("btnLogout").onclick = () => signOut(auth);
+
+/* ============================ 최초 설정 ============================ */
+function strength(pw){ let s = 0; if (pw.length >= 12) s++; if (pw.length >= 16) s++; if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++; if (/\d/.test(pw)) s++; if (/[^A-Za-z0-9]/.test(pw)) s++; return s; }
+for (const [i, b] of [["sp1","sp1bar"],["sp2","sp2bar"]]) $(i).oninput = () => { const s = strength($(i).value); const el = $(b);
+  el.style.width = (s * 20) + "%"; el.style.background = s >= 4 ? "var(--ok)" : s >= 3 ? "var(--warn)" : "var(--danger)"; };
+
+$("btnSetup").onclick = async () => {
+  const p1 = $("sp1").value, p1c = $("sp1c").value, p2 = $("sp2").value, p2c = $("sp2c").value, err = $("setupErr");
+  if (p1.length < 12 || p2.length < 12) return err.textContent = "두 비밀번호 모두 12자 이상이어야 합니다.";
+  if (p1 !== p1c) return err.textContent = "마스터 비밀번호 확인이 일치하지 않습니다.";
+  if (p2 !== p2c) return err.textContent = "2차 비밀번호 확인이 일치하지 않습니다.";
+  if (p1 === p2) return err.textContent = "두 비밀번호는 서로 달라야 합니다.";
+  err.textContent = ""; const btn = $("btnSetup"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> 만드는 중';
+  try {
+    const s1 = rand(16), s2 = rand(16);
+    const [k1, k2] = await Promise.all([C.kek(p1, s1), C.kek(p2, s2)]);
+    const dek = await C.newDek(), dek2 = await C.newDek();
+    const w1 = await C.wrap(dek, k1), w2 = await C.wrap(dek2, k2);
+    const m = { v:1, iter:ITER, s1:toBytes(s1), iv1:toBytes(w1.iv), w1:toBytes(w1.w), s2:toBytes(s2), iv2:toBytes(w2.iv), w2:toBytes(w2.w), createdAt:serverTimestamp() };
+    await setDoc(P.meta(), m);
+    meta = (await getDoc(P.meta())).data();
+    ["sp1","sp1c","sp2","sp2c"].forEach(i => $(i).value = "");
+    DEK = await C.unwrap(w1.w, w1.iv, k1);
+    items = []; enterMain(); toast("금고가 만들어졌습니다");
+  } catch (e){ err.textContent = "생성 실패: " + (e.code || e.message); }
+  btn.disabled = false; btn.textContent = "금고 만들기";
+};
+
+/* ============================ 잠금 해제 ============================ */
+$("unlockForm").onsubmit = async ev => {
+  ev.preventDefault();
+  const err = $("unlockErr"), btn = $("btnUnlock"), pw = $("up").value;
+  const wait = failWait("m"); if (wait) return err.textContent = `잠시 후 다시 시도하세요 (${Math.ceil(wait/1000)}초)`;
+  if (!pw) return;
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> 여는 중'; err.textContent = "";
+  try {
+    const k = await C.kek(pw, fromBytes(meta.s1), meta.iter);
+    DEK = await C.unwrap(fromBytes(meta.w1), fromBytes(meta.iv1), k);
+    failReset("m"); $("up").value = "";
+    await loadItems(); enterMain();
+  } catch (e){
+    DEK = null;
+    if (e.name === "OperationError"){ failHit("m"); err.textContent = "비밀번호가 맞지 않습니다."; }
+    else err.textContent = "불러오기 실패: " + (e.code || e.message);
+  }
+  btn.disabled = false; btn.textContent = "열기";
+};
+
+async function loadItems(){
+  const snap = await getDocs(P.items());
+  const out = [];
+  for (const d of snap.docs){
+    const x = d.data();
+    try { const obj = await C.openJSON(DEK, fromBytes(x.iv), fromBytes(x.ct)); obj.id = d.id; out.push(obj); }
+    catch { /* 손상된 항목은 건너뜀 */ }
+  }
+  items = out;
+}
+
+function enterMain(){ show("vMain"); lastAct = Date.now(); renderList(); }
+
+/* ============================ 목록 ============================ */
+$("tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; tab = b.dataset.t;
+  [...$("tabs").children].forEach(x => x.classList.toggle("on", x === b)); renderList(); };
+$("q").oninput = () => renderList();
+$("btnLock").onclick = () => lock("잠갔습니다");
+$("btnAdd").onclick = () => openEditor(null);
+$("btnSettings").onclick = () => openSettings();
+
+const last4 = n => { const d = String(n || "").replace(/\D/g, ""); return d ? "••••" + d.slice(-4) : ""; };
+const digits = n => String(n || "").replace(/\D/g, "");
+function copyLine(it){ return it.type === "account" ? [it.institution, it.number].filter(Boolean).join(" ") : digits(it.number); }
+
+function renderList(){
+  const q = $("q").value.trim().toLowerCase();
+  const list = items.filter(it => it.type === tab).filter(it => !q || [it.title, it.institution, it.holder, it.memo].join(" ").toLowerCase().includes(q));
+  const root = $("list");
+  if (!list.length){ root.innerHTML = `<div class="empty">${q ? "검색 결과가 없습니다." : (tab === "account" ? "등록된 계좌가 없습니다.<br>＋ 버튼으로 추가하세요." : "등록된 카드가 없습니다.<br>＋ 버튼으로 추가하세요.")}</div>`; return; }
+  const groups = {};
+  for (const it of list){ const g = it.institution || "기타"; (groups[g] ||= []).push(it); }
+  const names = Object.keys(groups).sort((a, b) => a.localeCompare(b, "ko"));
+  root.innerHTML = names.map(g => `<div class="group-title">${esc(g)}</div>` + groups[g].sort((a,b) => (a.title||"").localeCompare(b.title||"", "ko")).map(it => `
+    <div class="item">
+      <div class="main" data-open="${it.id}">
+        <div class="t">${esc(it.title || it.institution || "이름 없음")}${it.secret ? '<span class="badge">CVC</span>' : ""}</div>
+        <div class="s">${esc(it.institution || "")} · ${esc(last4(it.number))}${it.holder ? " · " + esc(it.holder) : ""}</div>
+      </div>
+      <button class="copy-chip" data-copy="${it.id}">복사</button>
+    </div>`).join("")).join("");
+}
+$("list").onclick = e => {
+  const c = e.target.closest("[data-copy]"); if (c){ const it = items.find(x => x.id === c.dataset.copy); copy(copyLine(it), it.type === "account" ? "은행명과 계좌번호를 복사했습니다" : "카드번호를 복사했습니다"); return; }
+  const o = e.target.closest("[data-open]"); if (o) openDetail(items.find(x => x.id === o.dataset.open));
+};
+
+/* ============================ 복사 (30초 후 비우기 시도) ============================ */
+let clipTimer = null;
+async function copy(text, msg){
+  if (!text) return toast("복사할 내용이 없습니다");
+  try { await navigator.clipboard.writeText(text); }
+  catch { const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  toast(msg || "복사했습니다");
+  clearTimeout(clipTimer);
+  clipTimer = setTimeout(async () => { try { if (document.hasFocus()) await navigator.clipboard.writeText(""); } catch {} }, 30000);
+}
+
+/* ============================ 시트(모달) ============================ */
+function openSheet(html){
+  $("sheetRoot").innerHTML = `<div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet">${html}</div></div>`;
+  $("sheetBg").onclick = e => { if (e.target.id === "sheetBg") closeSheet(); };
+  return $("sheet");
+}
+function closeSheet(){ clearDek2(); $("sheetRoot").replaceChildren(); }
+
+/* ============================ 사진 ============================ */
+async function compressImage(file){
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+  let max = 1400, q = 0.8, out;
+  for (let t = 0; t < 6; t++){
+    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * s); cv.height = Math.round(img.naturalHeight * s);
+    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+    out = new Uint8Array(await (await new Promise(r => cv.toBlob(r, "image/jpeg", q))).arrayBuffer());
+    if (out.length < 700000) break;
+    max = Math.round(max * 0.8); q = Math.max(0.55, q - 0.08);
+  }
+  URL.revokeObjectURL(img.src);
+  return out;
+}
+// 사진 저장: 1차만 또는 (2차로 먼저 암호화 → 1차로 한 번 더)
+async function saveBlob(jpeg, secret){
+  let payload = jpeg;
+  if (secret){ const s = await C.seal(DEK2, jpeg); payload = new Uint8Array(12 + s.ct.length); payload.set(s.iv); payload.set(s.ct, 12); }
+  const o = await C.seal(DEK, payload);
+  const id = newId();
+  await setDoc(P.blob(id), { iv:toBytes(o.iv), ct:toBytes(o.ct) });
+  return id;
+}
+async function loadBlobUrl(id, secret){
+  const snap = await getDoc(P.blob(id)); if (!snap.exists()) throw new Error("사진 없음");
+  const x = snap.data();
+  let u8 = await C.open(DEK, fromBytes(x.iv), fromBytes(x.ct));
+  if (secret) u8 = await C.open(DEK2, u8.subarray(0, 12), u8.subarray(12));
+  const url = URL.createObjectURL(new Blob([u8], { type:"image/jpeg" })); blobUrls.push(url); return url;
+}
+function openViewer(url){
+  const v = document.createElement("div"); v.className = "viewer"; v.id = "viewer"; v.innerHTML = `<img src="${url}" alt="">`;
+  v.onclick = closeViewer; document.body.appendChild(v);
+}
+function closeViewer(){ $("viewer")?.remove(); }
+
+/* ============================ 2차 비밀번호 ============================ */
+async function askDek2(){
+  if (DEK2) return true;
+  return new Promise(resolve => {
+    const wrap = document.createElement("div"); wrap.className = "sheet-bg"; wrap.style.zIndex = 50;
+    wrap.innerHTML = `<div class="sheet" style="max-width:420px"><div class="sheet-head"><h2>2차 비밀번호</h2><button class="icon-btn" data-x>✕</button></div>
+      <form autocomplete="off"><input type="password" id="p2in" placeholder="2차 비밀번호" autocomplete="off"><div class="err" id="p2err"></div>
+      <button class="btn primary block" type="submit">확인</button></form></div>`;
+    document.body.appendChild(wrap);
+    const done = ok => { wrap.remove(); resolve(ok); };
+    wrap.querySelector("[data-x]").onclick = () => done(false);
+    wrap.onclick = e => { if (e.target === wrap) done(false); };
+    setTimeout(() => wrap.querySelector("#p2in").focus(), 50);
+    wrap.querySelector("form").onsubmit = async ev => {
+      ev.preventDefault(); const er = wrap.querySelector("#p2err");
+      const w = failWait("s"); if (w) return er.textContent = `잠시 후 다시 시도하세요 (${Math.ceil(w/1000)}초)`;
+      const btn = wrap.querySelector("button[type=submit]"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+      try {
+        const k = await C.kek(wrap.querySelector("#p2in").value, fromBytes(meta.s2), meta.iter);
+        DEK2 = await C.unwrap(fromBytes(meta.w2), fromBytes(meta.iv2), k);
+        failReset("s"); done(true);
+      } catch { failHit("s"); er.textContent = "2차 비밀번호가 맞지 않습니다."; btn.disabled = false; btn.textContent = "확인"; }
+    };
+  });
+}
+
+/* ============================ 상세 ============================ */
+function kv(label, value, copyable, mono){
+  if (!value) return "";
+  return `<div class="kv"><div class="k">${label}</div><div class="v ${mono ? "mono" : ""}">${esc(value)}</div>${copyable ? `<button class="mini" data-c="${esc(value)}">복사</button>` : ""}</div>`;
+}
+async function openDetail(it){
+  const isAcc = it.type === "account";
+  const s = openSheet(`
+    <div class="sheet-head"><h2>${esc(it.title || it.institution || "상세")}</h2><button class="icon-btn" data-x>✕</button></div>
+    ${isAcc ? `<button class="btn primary block" data-c="${esc(copyLine(it))}" style="margin-bottom:6px">은행명 + 계좌번호 복사</button>` : ""}
+    <div>
+      ${kv(isAcc ? "은행" : "카드사", it.institution, true)}
+      ${kv(isAcc ? "계좌번호" : "카드번호", it.number, true, true)}
+      ${kv(isAcc ? "예금주" : "명의자", it.holder, true)}
+      ${isAcc ? "" : kv("유효기간", it.expiry, true, true)}
+      ${kv("메모", it.memo, false)}
+    </div>
+    ${it.images?.length ? `<div class="muted" style="margin-top:10px">사진</div><div class="thumbs" id="pubThumbs">${it.images.map((id) => `<div class="thumb" data-img="${id}"><span class="spinner"></span></div>`).join("")}</div>` : ""}
+    ${it.secret ? `<div class="secret-box" id="secBox"><div class="row" style="align-items:center"><div><b>CVC · 카드 뒷면</b><div class="muted">2차 비밀번호로 잠겨 있습니다</div></div>
+        <button class="btn" id="btnReveal" style="flex:none">열기</button></div><div id="secOut"></div></div>` : ""}
+    <div class="row" style="margin-top:16px"><button class="btn" id="btnEdit">수정</button><button class="btn danger" id="btnDel">삭제</button></div>`);
+  s.querySelector("[data-x]").onclick = closeSheet;
+  s.onclick = e => { const c = e.target.closest("[data-c]"); if (c) copy(c.dataset.c, isAcc && c.classList.contains("primary") ? "은행명과 계좌번호를 복사했습니다" : "복사했습니다"); };
+  s.querySelector("#btnEdit").onclick = () => openEditor(it);
+  s.querySelector("#btnDel").onclick = () => confirmDelete(it);
+  // 공개 사진(1차) 불러오기
+  for (const el of s.querySelectorAll("[data-img]")){
+    loadBlobUrl(el.dataset.img, false).then(url => { el.innerHTML = `<img src="${url}" alt="">`; el.onclick = () => openViewer(url); })
+      .catch(() => { el.textContent = "불러오기 실패"; });
+  }
+  const rv = s.querySelector("#btnReveal");
+  if (rv) rv.onclick = async () => {
+    if (!(await askDek2())) return;
+    try {
+      const sec = JSON.parse(dec.decode(await C.open(DEK2, unb64(it.secret.iv), unb64(it.secret.ct))));
+      const out = s.querySelector("#secOut");
+      out.innerHTML = `${sec.cvc ? `<div class="kv"><div class="k">CVC</div><div class="v mono" style="font-size:20px;letter-spacing:.2em">${esc(sec.cvc)}</div><button class="mini" data-c="${esc(sec.cvc)}">복사</button></div>` : ""}
+        ${sec.back ? `<div class="thumbs"><div class="thumb" id="backThumb"><span class="spinner"></span></div></div>` : ""}<div class="muted" id="secCount" style="margin-top:6px"></div>`;
+      rv.classList.add("hidden");
+      if (sec.back){ const el = out.querySelector("#backThumb"); loadBlobUrl(sec.back, true).then(url => { el.innerHTML = `<img src="${url}" alt="">`; el.onclick = () => openViewer(url); }).catch(() => el.textContent = "실패"); }
+      let left = 20; const cnt = out.querySelector("#secCount"); cnt.textContent = `${left}초 후 자동으로 가려집니다`;
+      clearTimeout(dek2Timer);
+      const tick = () => { left--; if (!document.body.contains(out)) return; if (left <= 0){ out.innerHTML = ""; rv.classList.remove("hidden"); closeViewer(); clearDek2(); return; }
+        cnt.textContent = `${left}초 후 자동으로 가려집니다`; dek2Timer = setTimeout(tick, 1000); };
+      dek2Timer = setTimeout(tick, 1000);
+    } catch { toast("CVC를 열 수 없습니다"); }
+  };
+}
+
+function confirmDelete(it){
+  const s = openSheet(`<div class="sheet-head"><h2>삭제할까요?</h2><button class="icon-btn" data-x>✕</button></div>
+    <p>“${esc(it.title || it.institution)}” 항목과 사진이 영구 삭제됩니다. 되돌릴 수 없습니다.</p>
+    <div class="row"><button class="btn" data-x>취소</button><button class="btn primary" id="yes" style="background:var(--danger);border-color:var(--danger)">영구 삭제</button></div>`);
+  s.querySelectorAll("[data-x]").forEach(b => b.onclick = closeSheet);
+  s.querySelector("#yes").onclick = async () => {
+    try {
+      const b = writeBatch(db);
+      (it.images || []).forEach(id => b.delete(P.blob(id)));
+      (it.secretBlobs || []).forEach(id => b.delete(P.blob(id)));
+      b.delete(P.item(it.id)); await b.commit();
+      items = items.filter(x => x.id !== it.id); closeSheet(); renderList(); toast("삭제했습니다");
+    } catch (e){ toast("삭제 실패: " + (e.code || e.message)); }
+  };
+}
+
+/* ============================ 등록·수정 ============================ */
+function openEditor(orig){
+  const it = orig ? structuredClone(orig) : { type: tab, images: [] };
+  let newPub = [];          // { jpeg, url }
+  let removedPub = [];      // 기존 사진 id
+  let newBack = null;       // { jpeg, url }
+  let clearSecret = false;
+  const render = () => {
+    const isAcc = it.type === "account";
+    const s = openSheet(`
+      <div class="sheet-head"><h2>${orig ? "수정" : "추가"}</h2><button class="icon-btn" data-x>✕</button></div>
+      ${orig ? "" : `<div class="seg"><button data-type="account" class="${isAcc ? "on" : ""}">계좌</button><button data-type="card" class="${isAcc ? "" : "on"}">카드</button></div>`}
+      <div class="field"><label>이름 (예: 급여통장, 생활비카드)</label><input id="fTitle" value="${esc(it.title)}"></div>
+      <div class="row"><div class="field"><label>${isAcc ? "은행" : "카드사"}</label><input id="fInst" value="${esc(it.institution)}" list="instList"></div>
+        <div class="field"><label>${isAcc ? "예금주" : "명의자"}</label><input id="fHolder" value="${esc(it.holder)}"></div></div>
+      <datalist id="instList">${(isAcc ? ["KB국민은행","신한은행","우리은행","하나은행","NH농협은행","IBK기업은행","카카오뱅크","토스뱅크","케이뱅크","SC제일은행","우체국","새마을금고","신협","수협은행","부산은행","대구은행"] : ["신한카드","삼성카드","KB국민카드","현대카드","롯데카드","우리카드","하나카드","NH농협카드","BC카드","IBK기업카드","카카오뱅크카드","토스뱅크카드"]).map(x => `<option value="${x}">`).join("")}</datalist>
+      <div class="field"><label>${isAcc ? "계좌번호" : "카드번호"}</label><input id="fNum" value="${esc(it.number)}" inputmode="numeric" autocomplete="off"></div>
+      ${isAcc ? "" : `<div class="field"><label>유효기간 (MM/YY)</label><input id="fExp" value="${esc(it.expiry)}" inputmode="numeric" placeholder="MM/YY" maxlength="5"></div>`}
+      <div class="field"><label>메모 (용도, 연결 자동이체 등)</label><textarea id="fMemo">${esc(it.memo)}</textarea></div>
+      <div class="field"><label>${isAcc ? "통장·앱 캡처 사진" : "카드 앞면 사진"} (1차 잠금)</label>
+        <div class="thumbs" id="pubBox">
+          ${(it.images || []).filter(id => !removedPub.includes(id)).map(id => `<div class="thumb" data-old="${id}"><span class="spinner"></span><span class="x" data-rm-old="${id}">✕</span></div>`).join("")}
+          ${newPub.map((p, i) => `<div class="thumb"><img src="${p.url}" alt=""><span class="x" data-rm-new="${i}">✕</span></div>`).join("")}
+          <label class="thumb" style="cursor:pointer">＋ 사진<input type="file" accept="image/*" multiple id="fPub" class="hidden"></label>
+        </div></div>
+      ${isAcc ? "" : `
+      <div class="secret-box">
+        <b>CVC · 카드 뒷면 (2차 잠금)</b>
+        <div class="muted" style="margin-bottom:10px">${orig?.secret && !clearSecret ? "저장된 정보가 있습니다. 바꿀 때만 입력하세요." : "저장할 때 2차 비밀번호를 묻습니다."}</div>
+        <div class="field"><input id="fCvc" inputmode="numeric" maxlength="4" placeholder="${orig?.secret && !clearSecret ? "CVC 변경 시에만 입력" : "CVC (3~4자리)"}" autocomplete="off"></div>
+        <div class="thumbs">
+          ${newBack ? `<div class="thumb"><img src="${newBack.url}" alt=""><span class="x" data-rm-back>✕</span></div>` : `<label class="thumb" style="cursor:pointer">＋ 뒷면 사진<input type="file" accept="image/*" id="fBack" class="hidden"></label>`}
+        </div>
+        ${orig?.secret && !clearSecret ? `<button class="btn danger" id="btnClearSec" style="margin-top:10px;padding:8px 12px">저장된 CVC·뒷면 사진 삭제</button>` : ""}
+      </div>`}
+      <div class="err" id="fErr"></div>
+      <button class="btn primary block" id="btnSave">저장</button>`);
+    s.querySelector("[data-x]").onclick = closeSheet;
+    s.querySelectorAll("[data-type]").forEach(b => b.onclick = () => { collect(); it.type = b.dataset.type; render(); });
+    for (const el of s.querySelectorAll("[data-old]")) loadBlobUrl(el.dataset.old, false).then(url => { const x = el.querySelector(".x"); el.innerHTML = `<img src="${url}" alt="">`; el.appendChild(x); }).catch(() => {});
+    s.querySelector("#pubBox").onclick = e => {
+      const o = e.target.closest("[data-rm-old]"); if (o){ e.preventDefault(); collect(); removedPub.push(o.dataset.rmOld); render(); return; }
+      const n = e.target.closest("[data-rm-new]"); if (n){ e.preventDefault(); collect(); newPub.splice(Number(n.dataset.rmNew), 1); render(); }
+    };
+    s.querySelector("#fPub").onchange = async e => { collect(); for (const f of e.target.files){ const jpeg = await compressImage(f); const url = URL.createObjectURL(new Blob([jpeg], { type:"image/jpeg" })); blobUrls.push(url); newPub.push({ jpeg, url }); } render(); };
+    const fb = s.querySelector("#fBack"); if (fb) fb.onchange = async e => { collect(); const f = e.target.files[0]; if (!f) return; const jpeg = await compressImage(f); const url = URL.createObjectURL(new Blob([jpeg], { type:"image/jpeg" })); blobUrls.push(url); newBack = { jpeg, url }; render(); };
+    const rb = s.querySelector("[data-rm-back]"); if (rb) rb.onclick = e => { e.preventDefault(); collect(); newBack = null; render(); };
+    const cs = s.querySelector("#btnClearSec"); if (cs) cs.onclick = () => { collect(); clearSecret = true; render(); };
+    const exp = s.querySelector("#fExp"); if (exp) exp.oninput = () => { let v = exp.value.replace(/\D/g, "").slice(0, 4); if (v.length > 2) v = v.slice(0, 2) + "/" + v.slice(2); exp.value = v; };
+    s.querySelector("#btnSave").onclick = save;
+  };
+  let pendingCvc = "";
+  const collect = () => {
+    const g = id => document.getElementById(id)?.value?.trim() ?? "";
+    it.title = g("fTitle"); it.institution = g("fInst"); it.holder = g("fHolder"); it.number = g("fNum"); it.memo = document.getElementById("fMemo")?.value ?? "";
+    if (document.getElementById("fExp")) it.expiry = g("fExp");
+    if (document.getElementById("fCvc")) pendingCvc = g("fCvc") || pendingCvc;
+  };
+  const save = async () => {
+    collect();
+    const err = $("fErr"), btn = $("btnSave");
+    if (!it.title && !it.institution) return err.textContent = "이름이나 은행·카드사 중 하나는 입력하세요.";
+    if (!it.number) return err.textContent = (it.type === "account" ? "계좌번호" : "카드번호") + "를 입력하세요.";
+    if (pendingCvc && !/^\d{3,4}$/.test(pendingCvc)) return err.textContent = "CVC는 숫자 3~4자리입니다.";
+    const secretChange = it.type === "card" && (pendingCvc || newBack);
+    if (secretChange && !(await askDek2())) return;
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> 암호화해서 저장 중';
+    try {
+      const id = it.id || newId();
+      const images = (it.images || []).filter(x => !removedPub.includes(x));
+      for (const p of newPub) images.push(await saveBlob(p.jpeg, false));
+      let secret = clearSecret ? null : (orig?.secret || null), secretBlobs = clearSecret ? [] : (orig?.secretBlobs || []);
+      const oldSecretBlobs = orig?.secretBlobs || [];
+      if (secretChange){
+        let prev = {};
+        if (orig?.secret && !clearSecret){ try { prev = JSON.parse(dec.decode(await C.open(DEK2, unb64(orig.secret.iv), unb64(orig.secret.ct)))); } catch {} }
+        const backId = newBack ? await saveBlob(newBack.jpeg, true) : (prev.back || null);
+        const sec = { cvc: pendingCvc || prev.cvc || "", back: backId };
+        const o = await C.seal(DEK2, enc.encode(JSON.stringify(sec)));
+        secret = { iv: b64(o.iv), ct: b64(o.ct) }; secretBlobs = backId ? [backId] : [];
+      }
+      const rec = { type: it.type, title: it.title, institution: it.institution, holder: it.holder, number: it.number,
+        expiry: it.type === "card" ? (it.expiry || "") : "", memo: it.memo, images, secret, secretBlobs, updatedAt: Date.now() };
+      const sealed = await C.sealJSON(DEK, rec);
+      await setDoc(P.item(id), { iv: toBytes(sealed.iv), ct: toBytes(sealed.ct), updatedAt: serverTimestamp() });
+      // 더 이상 쓰지 않는 사진 정리
+      const drop = [...removedPub, ...oldSecretBlobs.filter(x => !secretBlobs.includes(x))];
+      if (drop.length){ const b = writeBatch(db); drop.forEach(x => b.delete(P.blob(x))); await b.commit().catch(() => {}); }
+      rec.id = id;
+      items = items.filter(x => x.id !== id).concat(rec);
+      clearDek2(); closeSheet();
+      if (tab !== rec.type){ tab = rec.type; [...$("tabs").children].forEach(x => x.classList.toggle("on", x.dataset.t === tab)); }
+      renderList(); toast("저장했습니다");
+    } catch (e){ err.textContent = "저장 실패: " + (e.code || e.message); btn.disabled = false; btn.textContent = "저장"; }
+  };
+  render();
+}
+
+/* ============================ 설정 ============================ */
+function openSettings(){
+  const s = openSheet(`
+    <div class="sheet-head"><h2>설정</h2><button class="icon-btn" data-x>✕</button></div>
+    <div class="set-row"><div><b>자동 잠금</b><div class="muted">조작이 없으면 잠급니다</div></div>
+      <select id="selLock">${[1,3,5,10].map(m => `<option value="${m}" ${m === autoLockMin ? "selected" : ""}>${m}분</option>`).join("")}</select></div>
+    <div class="set-row"><div><b>마스터 비밀번호 변경</b></div><button class="btn" id="chM">변경</button></div>
+    <div class="set-row"><div><b>2차 비밀번호 변경</b></div><button class="btn" id="chS">변경</button></div>
+    <div class="set-row"><div><b>암호화 백업 내보내기</b><div class="muted">암호문 그대로 저장됩니다. 구글 드라이브에 보관하세요.</div></div><button class="btn" id="exp">내보내기</button></div>
+    <div class="set-row"><div><b>백업에서 복원</b><div class="muted">현재 금고를 백업 내용으로 바꿉니다</div></div><label class="btn" style="cursor:pointer">불러오기<input type="file" accept="application/json,.json" id="imp" class="hidden"></label></div>
+    <div class="set-row"><div><b>로그아웃</b><div class="muted">${esc(user.email)}</div></div><button class="btn" id="so">로그아웃</button></div>
+    <p class="muted" style="margin-top:14px">항목 ${items.length}개 · 모든 내용은 이 기기에서 AES-256으로 암호화된 뒤 저장됩니다.</p>`);
+  s.querySelector("[data-x]").onclick = closeSheet;
+  s.querySelector("#selLock").onchange = e => { autoLockMin = Number(e.target.value); localStorage.setItem("vault.autolock", autoLockMin); toast(`자동 잠금 ${autoLockMin}분`); };
+  s.querySelector("#chM").onclick = () => changePw("m");
+  s.querySelector("#chS").onclick = () => changePw("s");
+  s.querySelector("#exp").onclick = exportBackup;
+  s.querySelector("#imp").onchange = e => importBackup(e.target.files[0]);
+  s.querySelector("#so").onclick = async () => { closeSheet(); await signOut(auth); };
+}
+
+function changePw(which){
+  const label = which === "m" ? "마스터" : "2차";
+  const s = openSheet(`<div class="sheet-head"><h2>${label} 비밀번호 변경</h2><button class="icon-btn" data-x>✕</button></div>
+    <div class="field"><label>현재 ${label} 비밀번호</label><input type="password" id="cOld" autocomplete="off"></div>
+    <div class="field"><label>새 비밀번호 (12자 이상)</label><input type="password" id="cNew" autocomplete="new-password"></div>
+    <div class="field"><label>새 비밀번호 확인</label><input type="password" id="cNew2" autocomplete="new-password"></div>
+    <div class="err" id="cErr"></div><button class="btn primary block" id="cGo">변경</button>`);
+  s.querySelector("[data-x]").onclick = closeSheet;
+  s.querySelector("#cGo").onclick = async () => {
+    const o = $("cOld").value, n = $("cNew").value, n2 = $("cNew2").value, er = $("cErr"), btn = $("cGo");
+    if (n.length < 12) return er.textContent = "12자 이상이어야 합니다.";
+    if (n !== n2) return er.textContent = "새 비밀번호 확인이 일치하지 않습니다.";
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> 변경 중';
+    try {
+      const sKey = which === "m" ? "s1" : "s2", ivKey = which === "m" ? "iv1" : "iv2", wKey = which === "m" ? "w1" : "w2";
+      const otherSalt = which === "m" ? "s2" : "s1", otherW = which === "m" ? "w2" : "w1", otherIv = which === "m" ? "iv2" : "iv1";
+      const kOld = await C.kek(o, fromBytes(meta[sKey]), meta.iter);
+      const key = await C.unwrap(fromBytes(meta[wKey]), fromBytes(meta[ivKey]), kOld, true).catch(() => { throw new Error("현재 비밀번호가 맞지 않습니다."); });
+      // 새 비밀번호가 다른 쪽 비밀번호와 같은지 확인
+      const kOther = await C.kek(n, fromBytes(meta[otherSalt]), meta.iter);
+      const same = await C.unwrap(fromBytes(meta[otherW]), fromBytes(meta[otherIv]), kOther).then(() => true, () => false);
+      if (same) throw new Error("마스터와 2차 비밀번호는 서로 달라야 합니다.");
+      const salt = rand(16); const kNew = await C.kek(n, salt, ITER); const w = await C.wrap(key, kNew);
+      const upd = { ...meta, iter: ITER, [sKey]: toBytes(salt), [ivKey]: toBytes(w.iv), [wKey]: toBytes(w.w), changedAt: serverTimestamp() };
+      await setDoc(P.meta(), upd);
+      meta = (await getDoc(P.meta())).data();
+      closeSheet(); toast(`${label} 비밀번호를 바꿨습니다`);
+    } catch (e){ er.textContent = e.message; btn.disabled = false; btn.textContent = "변경"; }
+  };
+}
+
+async function exportBackup(){
+  try {
+    const m = (await getDoc(P.meta())).data();
+    const enc64 = obj => Object.fromEntries(Object.entries(obj).filter(([, v]) => !(v && typeof v.toDate === "function")).map(([k, v]) => [k, v instanceof Bytes ? { $b: v.toBase64() } : v]));
+    const out = { app:"dazz-vault", v:1, email:user.email, exportedAt:new Date().toISOString(), meta:enc64(m), items:{}, blobs:{} };
+    for (const d of (await getDocs(P.items())).docs) out.items[d.id] = enc64(d.data());
+    for (const d of (await getDocs(P.blobs())).docs) out.blobs[d.id] = enc64(d.data());
+    const blob = new Blob([JSON.stringify(out)], { type:"application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = `vault-backup-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast("백업 파일을 내려받았습니다");
+  } catch (e){ toast("내보내기 실패: " + (e.code || e.message)); }
+}
+async function importBackup(file){
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.app !== "dazz-vault") throw new Error("이 앱의 백업 파일이 아닙니다");
+    const dec64 = obj => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, v && v.$b ? Bytes.fromBase64String(v.$b) : v]));
+    const s = openSheet(`<div class="sheet-head"><h2>백업에서 복원</h2><button class="icon-btn" data-x>✕</button></div>
+      <p>현재 금고의 모든 항목을 지우고 ${esc(data.exportedAt?.slice(0,10))} 백업(${Object.keys(data.items).length}개 항목)으로 바꿉니다. 복원 후에는 <b>백업 당시의 비밀번호</b>로 열어야 합니다.</p>
+      <div class="row"><button class="btn" data-x>취소</button><button class="btn primary" id="go">복원</button></div>`);
+    s.querySelectorAll("[data-x]").forEach(b => b.onclick = closeSheet);
+    s.querySelector("#go").onclick = async () => {
+      s.querySelector("#go").disabled = true;
+      const ops = [];
+      for (const d of (await getDocs(P.items())).docs) ops.push(["del", d.ref]);
+      for (const d of (await getDocs(P.blobs())).docs) ops.push(["del", d.ref]);
+      for (const [id, v] of Object.entries(data.items)) ops.push(["set", P.item(id), dec64(v)]);
+      for (const [id, v] of Object.entries(data.blobs)) ops.push(["set", P.blob(id), dec64(v)]);
+      ops.push(["set", P.meta(), dec64(data.meta)]);
+      // 사진이 커서 묶음 크기를 작게 유지
+      let b = writeBatch(db), n = 0, size = 0;
+      for (const op of ops){
+        const est = op[0] === "set" ? JSON.stringify(op[2], (k, v) => v instanceof Bytes ? "x".repeat(v.toUint8Array().length) : v).length : 100;
+        if (n >= 400 || size + est > 8_000_000){ await b.commit(); b = writeBatch(db); n = 0; size = 0; }
+        op[0] === "del" ? b.delete(op[1]) : b.set(op[1], op[2]); n++; size += est;
+      }
+      await b.commit();
+      meta = (await getDoc(P.meta())).data();
+      closeSheet(); lock("복원했습니다. 백업 당시 비밀번호로 여세요");
+    };
+  } catch (e){ toast("복원 실패: " + (e.message || e)); }
+}
+</script>
+</body>
+</html>
