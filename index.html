@@ -728,17 +728,30 @@ function confirmDelete(it){
 /* ============================ 등록·수정 ============================ */
 // ===== 인식 결과 해석기 (앱과 동일 코드) =====
 // ===== 인식 결과 해석기 (앱과 동일 코드) =====
+// ===== 인식 결과 해석기 (앱과 동일 코드) =====
 const BANKS = [["KB국민은행",["국민은행","KB국민","국민"]],["신한은행",["신한은행"]],["우리은행",["우리은행"]],["하나은행",["하나은행","KEB하나"]],["NH농협은행",["농협은행","NH농협","농협"]],["IBK기업은행",["기업은행","IBK"]],["카카오뱅크",["카카오뱅크","kakaobank"]],["토스뱅크",["토스뱅크","toss"]],["케이뱅크",["케이뱅크","K뱅크","kbank"]],["SC제일은행",["SC제일","제일은행"]],["우체국",["우체국"]],["새마을금고",["새마을"]],["신협",["신협"]],["수협은행",["수협"]],["부산은행",["부산은행","BNK부산"]],["대구은행",["대구은행","iM뱅크","DGB"]],["광주은행",["광주은행"]],["전북은행",["전북은행"]],["경남은행",["경남은행"]],["제주은행",["제주은행"]],["씨티은행",["씨티","citi"]]];
-const CARDS = [["신한카드",["신한카드","신한"]],["삼성카드",["삼성카드","삼성","SAMSUNG"]],["KB국민카드",["국민카드","KB국민","국민"]],["현대카드",["현대카드","현대","HYUNDAI"]],["롯데카드",["롯데카드","롯데","LOTTE"]],["우리카드",["우리카드","우리"]],["하나카드",["하나카드","하나"]],["NH농협카드",["농협카드","NH농협","농협"]],["BC카드",["BC카드","비씨","BC"]],["IBK기업카드",["기업카드","IBK"]],["카카오뱅크카드",["카카오뱅크","kakaobank"]],["토스뱅크카드",["토스뱅크","toss"]]];
+const CARDS = [["신한카드",["신한카드","신한","SHINHAN"]],["삼성카드",["삼성카드","삼성","SAMSUNG"]],["KB국민카드",["국민카드","KB국민","국민","KOOKMIN","KBCARD","KB"]],["현대카드",["현대카드","현대","HYUNDAI"]],["롯데카드",["롯데카드","롯데","LOTTE"]],["우리카드",["우리카드","우리","WOORI"]],["하나카드",["하나카드","하나","HANACARD","HANA"]],["NH농협카드",["농협카드","NH농협","농협","NONGHYUP"]],["BC카드",["BC카드","비씨","BCCARD"]],["IBK기업카드",["기업카드","IBK"]],["카카오뱅크카드",["카카오뱅크","KAKAOBANK","KAKAO"]],["토스뱅크카드",["토스뱅크","TOSSBANK","TOSS"]],["씨티카드",["씨티","CITI"]]];
+const NAME_STOP = new Set("VALID THRU THROUGH FROM GOOD MONTH YEAR MEMBER SINCE DEBIT CREDIT CHECK CARD CARDS BANK VISA MASTER MASTERCARD AMERICAN EXPRESS AMEX UNIONPAY UNION PAY JCB DINERS CLUB PLATINUM GOLD SILVER SIGNATURE WORLD ELITE INFINITE PREMIUM CLASSIC BUSINESS CORPORATE KOREA SEOUL AUTHORIZED NOT UNLESS SIGNED CUSTOMER SERVICE CENTER CONTACTLESS EXPIRES EXPIRY EXP DATE CVC CVV SHINHAN SAMSUNG HYUNDAI LOTTE WOORI HANA KOOKMIN NONGHYUP CITI KAKAO TOSS BC NH KB IBK THE OF AND NO".split(" "));
+function lev(a, b){ const m = a.length, n = b.length; if (Math.abs(m - n) > 3) return 9; const d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[m][n]; }
+function cardBrand(d){ if (/^4/.test(d)) return "Visa"; if (/^(5[1-5]|2(2[2-9]|[3-6]\d|7[01]|720))/.test(d)) return "Mastercard"; if (/^3[47]/.test(d)) return "American Express"; if (/^35(2[89]|[3-8]\d)/.test(d)) return "JCB"; if (/^62/.test(d)) return "UnionPay"; if (/^9/.test(d)) return "국내전용"; return ""; }
 function luhn(d){ let s=0,alt=false; for(let i=d.length-1;i>=0;i--){ let n=+d[i]; if(alt){ n*=2; if(n>9) n-=9; } s+=n; alt=!alt; } return s%10===0; }
-function parseFinance(raw, type){
+function parseFinance(raw, type, hints = {}){
   const text = String(raw||"").replace(/[|｜]/g," ").replace(/[‐‑–—−]/g,"-");
   const flat = text.replace(/\s+/g,"");
   const low = flat.toLowerCase();
   const out = {};
   // 기관
   const list = type === "card" ? CARDS : BANKS;
-  outer: for (const [name, keys] of list) for (const k of keys) if (low.includes(k.toLowerCase())) { out.institution = name; break outer; }
+  outer: for (const [name, keys] of list) for (const k of keys) if (k.length >= 2 && (/[가-힣]/.test(k) || k.length >= 4) && low.includes(k.toLowerCase())) { out.institution = name; break outer; }
+  if (!out.institution){
+    const words = (text.toUpperCase().match(/[A-Z]{2,}/g) || []);
+    fuzzy: for (const [name, keys] of list) for (const k of keys){
+      if (/[가-힣]/.test(k)) continue;
+      const K = k.toUpperCase();
+      for (const w of words){ if (K.length <= 3 ? w === K : lev(w, K) <= (K.length >= 8 ? 2 : 1)){ out.institution = name; break fuzzy; } }
+    }
+  }
   const lines = text.split(/\n+/).map(l => l.trim()).filter(Boolean);
   // 카드번호: 한 줄 안의 숫자 15~16자리 (공백·하이픈 허용), 룬 검사 우선
   const cardCands = [];
@@ -782,11 +795,39 @@ function parseFinance(raw, type){
         if (idx >= 0 && lines[idx + 1] && /^\d{3}$/.test(lines[idx + 1])) out.cvc = lines[idx + 1];
       }
     }
-    const nm = text.match(/^\s*([A-Z]{2,}(?:\s+[A-Z]{2,}){1,2})\s*$/m); if (nm && !/VALID|THRU|GOOD|MONTH|YEAR|CARD|VISA|MASTER|DEBIT|CREDIT/.test(nm[1])) out.holder = nm[1];
+    // 영문 이름: 줄마다 알파벳 단어 2~3개(대문자 위주), 카드 문구는 제외
+    for (const l of lines){
+      const ws = (l.match(/[A-Za-z]{2,12}/g) || []);
+      if (ws.length < 2 || ws.length > 3) continue;
+      if (ws.some(w => NAME_STOP.has(w.toUpperCase()))) continue;
+      const letters = ws.join(""), upper = (letters.match(/[A-Z]/g) || []).length;
+      if (letters.length < 5) continue;
+      if (upper / letters.length < 0.7) continue;
+      if (l.replace(/[A-Za-z\s.,'-]/g, "").length > 2) continue;
+      out.holder = ws.map(w => w.toUpperCase()).join(" "); break;
+    }
   } else {
     if (accCands.length) out.number = accCands[0];
     else if (cardCands.length) out.number = cardCands[0];
     const h = text.match(/(?:예금주|예금주명|명의|성명)\s*[:：]?\s*([가-힣]{2,5})/); if (h) out.holder = h[1];
+  }
+  // 내가 전에 저장한 정보로 보정: 같은 카드 앞 6자리(BIN)의 카드사, 전에 쓴 명의자 이름
+  const digitsOnly = (out.number || "").replace(/\D/g, "");
+  if (type === "card" && digitsOnly) out.brand = cardBrand(digitsOnly);
+  if (!out.institution && digitsOnly.length >= 6 && hints.binMap && hints.binMap[digitsOnly.slice(0, 6)]) out.institution = hints.binMap[digitsOnly.slice(0, 6)];
+  if (hints.holders && hints.holders.length){
+    const T = text.toUpperCase().replace(/[^A-Z가-힣]/g, "");
+    let best = null;
+    for (const h of hints.holders){
+      const H = h.toUpperCase().replace(/[^A-Z가-힣]/g, ""); if (H.length < 2) continue;
+      if (T.includes(H)){ best = h; break; }
+      if (/[A-Z]/.test(H) && H.length >= 6){
+        for (let i = 0; i + H.length <= T.length + 1; i++){ if (lev(T.slice(i, i + H.length), H) <= Math.max(1, Math.floor(H.length / 5))){ best = h; break; } }
+        if (best) break;
+      }
+      if (out.holder && lev(out.holder.toUpperCase().replace(/[^A-Z가-힣]/g, ""), H) <= Math.max(1, Math.floor(H.length / 5))){ best = h; break; }
+    }
+    if (best) out.holder = best;
   }
   return out;
 }
@@ -832,10 +873,10 @@ function mergeParsed(list){
   const v = nums.find(r => r.numberValid) || nums[0];
   if (v){ out.number = v.number; out.numberValid = !!v.numberValid; }
   // 올바른 카드번호를 읽은 회차의 값을 먼저 쓰고, 없는 항목만 다른 회차에서 채운다
-  for (const k of ["institution", "holder", "expiry", "cvc"]){ const r = (v && v[k]) ? v : list.find(x => x[k]); if (r) out[k] = r[k]; }
+  for (const k of ["institution", "holder", "expiry", "cvc", "brand"]){ const r = (v && v[k]) ? v : list.find(x => x[k]); if (r) out[k] = r[k]; }
   return out;
 }
-async function ocrSmart(blob, type, onPass){
+async function ocrSmart(blob, type, onPass, hints){
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(blob); });
   const w = await getOcr();
   // [회전, 전처리, 숫자만, 배치모드]  6=한 덩어리 글, 3=자동 배치, 11=흩어진 글자
@@ -850,7 +891,7 @@ async function ocrSmart(blob, type, onPass){
       await w.setParameters({ tessedit_char_whitelist: digits ? "0123456789/ " : "", tessedit_pageseg_mode: psm });
       const r = await w.recognize(prepCanvas(img, rot, mode));
       const t = (r.data.text || "").trim(); texts.push(t);
-      parsed.push(parseFinance(t, type));
+      parsed.push(parseFinance(t, type, hints));
       const m = mergeParsed(parsed);
       if (type === "card" ? (m.numberValid && m.expiry && (m.cvc || i >= 2)) : (m.number && m.holder && m.institution)) break;
     }
@@ -859,6 +900,12 @@ async function ocrSmart(blob, type, onPass){
     await w.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "6" }).catch(() => {});
   }
   return { text: texts.filter(Boolean).join("\n— — —\n"), parsed: mergeParsed(parsed), passes: texts.length };
+}
+function ocrHints(){
+  const holders = [...new Set([...items.map(x => (x.holder || "").trim()), (user?.displayName || "").trim()].filter(h => h.length >= 2))];
+  const binMap = {};
+  for (const x of items){ if (x.type !== "card" || !x.institution) continue; const d = String(x.number || "").replace(/\D/g, ""); if (d.length >= 6) binMap[d.slice(0, 6)] = x.institution; }
+  return { holders, binMap };
 }
 let editorPaste = null;
 document.addEventListener("paste", e => { if (editorPaste) editorPaste(e); });
@@ -887,8 +934,9 @@ function openEditor(orig){
         ${ocrRaw ? `<details class="raw"><summary>인식된 글자 전체 보기</summary><pre>${esc(ocrRaw)}</pre></details>` : ""}
       </div>
       <div class="field"><label>이름 (예: 급여통장, 생활비카드)</label><input id="fTitle" value="${esc(it.title)}"></div>
-      <div class="row"><div class="field"><label>${isAcc ? "은행" : "카드사"}</label><input id="fInst" class="${H("institution")}" value="${esc(it.institution)}" list="instList"></div>
-        <div class="field"><label>${isAcc ? "예금주" : "명의자"}</label><input id="fHolder" class="${H("holder")}" value="${esc(it.holder)}"></div></div>
+      <div class="row"><div class="field"><label>${isAcc ? "은행" : "카드사"}</label><input id="fInst" class="${H("institution")}" value="${esc(it.institution)}" list="instList" placeholder="눌러서 고르기"></div>
+        <div class="field"><label>${isAcc ? "예금주" : "명의자"}</label><input id="fHolder" class="${H("holder")}" value="${esc(it.holder)}" list="holderList" placeholder="눌러서 고르기"></div></div>
+      <datalist id="holderList">${ocrHints().holders.map(h => `<option value="${esc(h)}">`).join("")}</datalist>
       <datalist id="instList">${(isAcc ? ["KB국민은행","신한은행","우리은행","하나은행","NH농협은행","IBK기업은행","카카오뱅크","토스뱅크","케이뱅크","SC제일은행","우체국","새마을금고","신협","수협은행","부산은행","대구은행"] : ["신한카드","삼성카드","KB국민카드","현대카드","롯데카드","우리카드","하나카드","NH농협카드","BC카드","IBK기업카드","카카오뱅크카드","토스뱅크카드"]).map(x => `<option value="${x}">`).join("")}</datalist>
       <div class="field"><label>${isAcc ? "계좌번호" : "카드번호"}</label><input id="fNum" class="${H("number")}" value="${esc(it.number)}" inputmode="numeric" autocomplete="off"></div>
       ${isAcc ? "" : `<div class="field"><label>유효기간 (MM/YY)</label><input id="fExp" class="${H("expiry")}" value="${esc(it.expiry)}" inputmode="numeric" placeholder="MM/YY" maxlength="5"></div>`}
@@ -955,11 +1003,13 @@ function openEditor(orig){
       else if (/loading|initializ/.test(m.status)) setStatus("인식 엔진 준비 중… (처음 한 번은 약 15MB를 내려받습니다)");
     };
     try {
-      const res = await ocrSmart(blob, it.type, (i, n) => { if (i > 1) setStatus(`더 정확히 읽기 위해 다른 방식으로 다시 보는 중… (${i}/${n})`); });
+      const res = await ocrSmart(blob, it.type, (i, n) => { if (i > 1) setStatus(`더 정확히 읽기 위해 다른 방식으로 다시 보는 중… (${i}/${n})`); }, ocrHints());
       ocrRaw = res.text.trim();
       const got = applyParsed(res.parsed, backOnly);
       const warn = it.type === "card" && res.parsed.number && !res.parsed.numberValid ? " ⚠️ 카드번호 검증이 맞지 않아 한두 자리가 틀렸을 수 있습니다." : "";
-      ocrMsg = got.length ? `✅ ${got.join(", ")}을(를) 읽었습니다. 노란 칸을 확인하고 틀린 부분은 직접 고치세요.${warn}` : "읽어낸 정보가 없습니다. 그늘에서 카드를 화면에 꽉 차게, 반듯하게 찍어 보세요.";
+      const brand = it.type === "card" && res.parsed.brand ? ` (${res.parsed.brand} 카드)` : "";
+      const miss = it.type === "card" && got.length && !res.parsed.institution ? " 카드사는 로고만 있는 경우가 많아 직접 골라 주세요. 한 번 저장하면 같은 카드사 카드는 다음부터 자동으로 채워집니다." : "";
+      ocrMsg = got.length ? `✅ ${got.join(", ")}을(를) 읽었습니다${brand}. 노란 칸을 확인하고 틀린 부분은 직접 고치세요.${warn}${miss}` : "읽어낸 정보가 없습니다. 그늘에서 카드를 화면에 꽉 차게, 반듯하게 찍어 보세요.";
     } catch (e){ ocrMsg = "인식 실패: " + (e.message || e); }
     ocrProgress = null;
   };
@@ -978,7 +1028,7 @@ function openEditor(orig){
   const handleText = text => {
     collect();
     ocrRaw = text.trim();
-    const got = applyParsed(parseFinance(text, it.type), false);
+    const got = applyParsed(parseFinance(text, it.type, ocrHints()), false);
     ocrMsg = got.length ? `✅ 붙여넣은 글에서 ${got.join(", ")}을(를) 읽었습니다. 노란 칸을 확인하세요.` : "붙여넣은 글에서 읽어낸 정보가 없습니다.";
     render();
   };
