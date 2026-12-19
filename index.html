@@ -52,7 +52,9 @@ h2{font-size:17px;margin:0 0 12px}
 .row{display:flex;gap:10px}
 .row>*{flex:1}
 .err{color:var(--danger);font-size:13px;min-height:18px;margin:6px 0}
-.lockicon{font-size:38px;margin-bottom:8px}
+.lockicon{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.lockicon img{width:52px;height:52px;border-radius:13px;box-shadow:var(--shadow)}
+.lockicon span{font-weight:700;font-size:16px}
 .tabs{display:flex;gap:6px;background:var(--panel2);padding:4px;border-radius:12px;margin-bottom:12px}
 .tabs button{flex:1;padding:9px;border-radius:9px;font-weight:600;color:var(--muted)}
 .tabs button.on{background:var(--panel);color:var(--text);box-shadow:var(--shadow)}
@@ -103,8 +105,8 @@ h2{font-size:17px;margin:0 0 12px}
 <!-- 1. 로그인 -->
 <section id="vLogin" class="center hidden">
   <div class="card">
-    <div class="lockicon">🔐</div>
-    <h1>금융정보금고</h1>
+    <div class="lockicon"><img src="icon-192.png" alt=""><span>금융정보금고</span></div>
+    <h1>로그인</h1>
     <p class="muted">허용된 구글 계정으로만 들어갈 수 있습니다.</p>
     <div class="err" id="loginErr"></div>
     <button class="btn primary block" id="btnGoogle">Google 계정으로 로그인</button>
@@ -114,7 +116,7 @@ h2{font-size:17px;margin:0 0 12px}
 <!-- 2. 최초 설정 -->
 <section id="vSetup" class="center hidden">
   <div class="card">
-    <div class="lockicon">🛡️</div>
+    <div class="lockicon"><img src="icon-192.png" alt=""><span>금융정보금고</span></div>
     <h1>금고 만들기</h1>
     <p class="muted">비밀번호 2개를 정합니다. 잊어버리면 누구도 데이터를 복구할 수 없으니 종이에 따로 적어 두세요.</p>
     <div class="field" style="margin-top:14px"><label>마스터 비밀번호 (금고 열기, 10자 이상)</label>
@@ -133,8 +135,8 @@ h2{font-size:17px;margin:0 0 12px}
 <!-- 3. 잠금 해제 -->
 <section id="vUnlock" class="center hidden">
   <div class="card">
-    <div class="lockicon">🔒</div>
-    <h1>금고 잠김</h1>
+    <div class="lockicon"><img src="icon-192.png" alt=""><span>금융정보금고</span></div>
+    <h1>🔒 금고 잠김</h1>
     <p class="muted" id="unlockWho"></p>
     <form id="unlockForm" autocomplete="off" style="margin-top:12px">
       <input type="text" autocomplete="username" id="unlockUser" class="hidden" readonly>
